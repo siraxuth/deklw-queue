@@ -1,0 +1,16 @@
+CREATE TABLE IF NOT EXISTS queue_rooms (
+  id text PRIMARY KEY,
+  state jsonb NOT NULL,
+  host_hash text NOT NULL,
+  recovery_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT now()+interval '7 days'
+);
+CREATE INDEX IF NOT EXISTS queue_rooms_expiry ON queue_rooms(expires_at);
+CREATE TABLE IF NOT EXISTS queue_video_cache (
+  room_id text NOT NULL REFERENCES queue_rooms(id) ON DELETE CASCADE,
+  video_id text NOT NULL, video jsonb NOT NULL, expires_at timestamptz NOT NULL,
+  PRIMARY KEY(room_id,video_id)
+);
+CREATE TABLE IF NOT EXISTS queue_limits (key text PRIMARY KEY, count integer NOT NULL, expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS queue_api_budget(day text PRIMARY KEY,count integer NOT NULL);

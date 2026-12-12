@@ -1,0 +1,25 @@
+[Unit]
+Description=DEKGP Queue
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=queue
+WorkingDirectory=/srv/dekgp-queue
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+EnvironmentFile=/srv/dekgp-queue/.env
+ExecStart=/usr/bin/node .next/standalone/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/dekgp-queue/.next
+LimitNOFILE=16384
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

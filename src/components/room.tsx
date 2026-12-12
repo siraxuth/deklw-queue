@@ -1,0 +1,1057 @@
+"use client";
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { toast } from "sonner";
+import {
+  AudioLines,
+  Settings2,
+  QrCode,
+  Copy,
+  ListMusic,
+  ShieldBan,
+  Trash2,
+  Check,
+  Radio,
+  Download,
+  KeyRound,
+  MonitorPlay,
+  Loader2,
+  WifiOff,
+  Music2,
+  Headphones,
+  Clock3,
+} from "lucide-react";
+import { Header } from "./header";
+import { SongRequest } from "./song-request";
+import { YouTubePlayer } from "./youtube-player";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import { Input } from "./ui/input";
+import { Textarea } from "./ui/textarea";
+import { Switch } from "./ui/switch";
+import { Field, FieldLabel, FieldGroup, FieldDescription } from "./ui/field";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "./ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
+import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyMedia,
+} from "./ui/empty";
+import { Skeleton } from "./ui/skeleton";
+import { Separator } from "./ui/separator";
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from "./ui/card";
+import { api, download } from "@/lib/client";
+import { formatTime, type PublicRoom, type Video } from "@/lib/domain";
+
+export function Room({ id, join = false }: { id: string; join?: boolean }) {
+  const [room, setRoom] = useState<PublicRoom | null>(null);
+  const [error, setError] = useState("");
+  const [online, setOnline] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [device, setDevice] = useState("");
+  const [leaseLost, setLeaseLost] = useState(false);
+  const [recovery, setRecovery] = useState("");
+  const [joinUrl, setJoinUrl] = useState("");
+  const [banVideo, setBanVideo] = useState<Video | null>(null);
+  const [allowance, setAllowance] = useState(0);
+  const [takeover, setTakeover] = useState(false);
+  const position = useRef(0);
+  const latestRoom = useRef(room);
+  const mutation = useRef(false);
+  useEffect(() => {
+    latestRoom.current = room;
+  }, [room]);
+  const refresh = useCallback(async () => {
+    const snapshot = await api<PublicRoom>(`/api/rooms/${id}`);
+    setRoom(snapshot);
+    setError("");
+    return snapshot;
+  }, [id]);
+  const send = useCallback(
+    async (body: Record<string, unknown>, quiet = false) => {
+      if (!quiet && mutation.current) return false;
+      if (!quiet) {
+        mutation.current = true;
+        setBusy(true);
+      }
+      try {
+        await api(`/api/rooms/${id}`, body);
+        if (!quiet) await refresh();
+        return true;
+      } catch (error) {
+        if (!quiet) toast.error((error as Error).message);
+        return false;
+      } finally {
+        if (!quiet) {
+          mutation.current = false;
+          setBusy(false);
+        }
+      }
+    },
+    [id, refresh],
+  );
+  useEffect(() => {
+    let alive = true;
+    let stream: EventSource | undefined;
+    const deviceId = crypto.randomUUID();
+    setDevice(deviceId);
+    setJoinUrl(`${window.location.origin}/${id}/join`);
+    setRecovery(sessionStorage.getItem(`recovery:${id}`) || "");
+    void refresh()
+      .then(() => {
+        if (!alive) return;
+        stream = new EventSource(`/api/rooms/${id}/events`);
+        stream.onmessage = (event) => {
+          if (!alive) return;
+          const value = JSON.parse(event.data) as PublicRoom;
+          setRoom((previous) =>
+            !previous || value.version >= previous.version ? value : previous,
+          );
+          setOnline(true);
+        };
+        stream.onerror = () => {
+          if (alive) setOnline(false);
+        };
+        stream.addEventListener("unavailable", () => {
+          setError("ห้องหมดอายุหรือเชื่อมต่อฐานข้อมูลไม่ได้ กรุณาลองโหลดใหม่");
+          stream?.close();
+          setOnline(false);
+        });
+      })
+      .catch((error) => {
+        if (alive) setError(error.message);
+      });
+    return () => {
+      alive = false;
+      stream?.close();
+    };
+  }, [id, refresh]);
+  const isHost = Boolean(room?.host);
+  const enabled = Boolean(
+    isHost && device && room?.playerDevice === device && !leaseLost,
+  );
+  useEffect(() => {
+    if (!isHost) return;
+    const heartbeat = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const snapshot = latestRoom.current;
+      if (snapshot?.playerDevice !== device || leaseLost) return;
+      void send(
+        {
+          action: "heartbeat",
+          device,
+          currentKey: snapshot.current?.key,
+          position: snapshot.current?.video.live ? undefined : position.current,
+        },
+        true,
+      ).then((ok) => {
+        if (!ok) setLeaseLost(true);
+      });
+    }, 10000);
+    return () => clearInterval(heartbeat);
+  }, [isHost, device, leaseLost, send]);
+  // A visible host page renews the room even if it isn't the playback device.
+  useEffect(() => {
+    if (!isHost) return;
+    void send({ action: "touch" }, true);
+    const interval = setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        latestRoom.current?.playerDevice !== device
+      )
+        void send({ action: "touch" }, true);
+    }, 60000);
+    return () => clearInterval(interval);
+  }, [isHost, device, send]);
+  if (!room)
+    return (
+      <>
+        <Header />
+        <main className="mx-auto max-w-5xl px-5 py-14">
+          {error ? (
+            <Alert variant="destructive">
+              <AlertTitle>เข้าห้องไม่ได้</AlertTitle>
+              <AlertDescription>
+                {error}
+                <div className="mt-4 flex gap-3">
+                  <Button
+                    onClick={() => {
+                      void refresh().catch((error) => setError(error.message));
+                    }}
+                  >
+                    ลองใหม่
+                  </Button>
+                  <Button
+                    variant="outline"
+                    render={<Link href="/" />}
+                    nativeButton={false}
+                  >
+                    หน้าหลัก
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <div className="flex flex-col gap-5">
+              <Skeleton className="h-12 w-64" />
+              <Skeleton className="aspect-video w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+          )}
+        </main>
+      </>
+    );
+  const queue = room.entries.filter((e) =>
+    ["queued", "pending"].includes(e.status),
+  );
+  const history = room.entries
+    .filter((e) => ["played", "failed", "removed"].includes(e.status))
+    .slice(-30)
+    .reverse();
+  const pendingMinutes = Math.ceil(
+    queue.reduce((sum, e) => sum + e.video.seconds, 0) / 60,
+  );
+  async function claim(force: boolean) {
+    if (await send({ action: "claim", device, takeover: force })) {
+      setLeaseLost(false);
+      setTakeover(false);
+    }
+  }
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success("คัดลอกแล้ว");
+    } catch {
+      toast.error("คัดลอกไม่ได้ กรุณาคัดลอกข้อความด้วยตัวเอง");
+    }
+  }
+  return (
+    <>
+      <Header>
+        <Badge variant="secondary">{isHost ? "โฮสต์" : "ผู้ฟัง"}</Badge>
+        {isHost && (
+          <Dialog>
+            <DialogTrigger
+              render={
+                <Button variant="outline" size="icon" aria-label="ตั้งค่าห้อง" />
+              }
+            >
+              <Settings2 />
+            </DialogTrigger>
+            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+              <DialogHeader>
+                <DialogTitle>ตั้งค่าห้องเพลง</DialogTitle>
+                <DialogDescription>
+                  กฎทั้งหมดใช้เฉพาะห้องนี้ บันทึกแล้วมีผลกับคิวที่ยังไม่จบ
+                </DialogDescription>
+              </DialogHeader>
+              <Tabs defaultValue="rules">
+                <TabsList className="w-full">
+                  <TabsTrigger value="rules">กฎ</TabsTrigger>
+                  <TabsTrigger value="fallback">เพลงสำรอง</TabsTrigger>
+                  <TabsTrigger value="bans">Blacklist</TabsTrigger>
+                </TabsList>
+                <TabsContent value="rules">
+                  <form
+                    key={JSON.stringify(room.rules)}
+                    className="py-4"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const f = new FormData(event.currentTarget);
+                      void send({
+                        action: "rules",
+                        rules: {
+                          name: f.get("name"),
+                          maxMinutes: Number(f.get("maxMinutes")),
+                          repeatMinutes: Number(f.get("repeatMinutes")),
+                          submitSeconds: Number(f.get("submitSeconds")),
+                          maxPending: Number(f.get("maxPending")),
+                          words: String(f.get("words"))
+                            .split("\n")
+                            .map((v) => v.trim())
+                            .filter(Boolean),
+                          approval: f.get("approval") === "on",
+                        },
+                      }).then((ok) => {
+                        if (ok) toast.success("บันทึกกฎแล้ว");
+                      });
+                    }}
+                  >
+                    <FieldGroup>
+                      <Field>
+                        <FieldLabel htmlFor="room-name">ชื่อห้อง</FieldLabel>
+                        <Input
+                          id="room-name"
+                          name="name"
+                          defaultValue={room.rules.name}
+                          required
+                          maxLength={80}
+                        />
+                      </Field>
+                      <div className="grid grid-cols-2 gap-4">
+                        {[
+                          {
+                            name: "maxMinutes",
+                            title: "ความยาวสูงสุด (นาที)",
+                            min: 1,
+                            max: 60,
+                          },
+                          {
+                            name: "repeatMinutes",
+                            title: "เว้นเพลงซ้ำ (นาที)",
+                            min: 1,
+                            max: 1440,
+                          },
+                          {
+                            name: "submitSeconds",
+                            title: "เว้นการขอ (วินาที)",
+                            min: 10,
+                            max: 3600,
+                          },
+                          {
+                            name: "maxPending",
+                            title: "คิวค้างต่อคน",
+                            min: 1,
+                            max: 20,
+                          },
+                        ].map((field) => (
+                          <Field key={field.name}>
+                            <FieldLabel htmlFor={field.name}>
+                              {field.title}
+                            </FieldLabel>
+                            <Input
+                              id={field.name}
+                              name={field.name}
+                              type="number"
+                              min={field.min}
+                              max={field.max}
+                              required
+                              defaultValue={
+                                room.rules[field.name as "maxMinutes"]
+                              }
+                            />
+                          </Field>
+                        ))}
+                      </div>
+                      <Field>
+                        <FieldLabel htmlFor="words">
+                          คำต้องห้าม หนึ่งคำต่อบรรทัด
+                        </FieldLabel>
+                        <Textarea
+                          id="words"
+                          name="words"
+                          defaultValue={room.rules.words.join("\n")}
+                          maxLength={8000}
+                        />
+                        <FieldDescription>
+                          ตรวจจากชื่อเพลงและชื่อช่อง ไม่สามารถรับประกันเนื้อหาทั้งคลิปได้
+                        </FieldDescription>
+                      </Field>
+                      <Field orientation="horizontal">
+                        <FieldLabel htmlFor="approval">
+                          ให้โฮสต์อนุมัติทุกเพลงก่อน
+                        </FieldLabel>
+                        <Switch
+                          id="approval"
+                          name="approval"
+                          defaultChecked={room.rules.approval}
+                        />
+                      </Field>
+                      <Button type="submit" disabled={busy}>
+                        บันทึกกฎห้อง
+                      </Button>
+                    </FieldGroup>
+                  </form>
+                </TabsContent>
+                <TabsContent value="fallback">
+                  <form
+                    className="py-4"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const f = new FormData(event.currentTarget);
+                      void send({
+                        action: "fallback",
+                        urls: String(f.get("urls"))
+                          .split("\n")
+                          .map((v) => v.trim())
+                          .filter(Boolean),
+                      }).then((ok) => {
+                        if (ok) toast.success("บันทึกเพลงสำรองแล้ว");
+                      });
+                    }}
+                  >
+                    <FieldGroup>
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          {
+                            label: "Lofi · ไลฟ์",
+                            url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+                          },
+                          {
+                            label: "Lofi · มิกซ์",
+                            url: "https://www.youtube.com/watch?v=8b3fqIBrNW0",
+                          },
+                        ].map((preset) => (
+                          <Button
+                            key={preset.url}
+                            type="button"
+                            variant="outline"
+                            onClick={(event) => {
+                              const field =
+                                event.currentTarget.form?.elements.namedItem(
+                                  "urls",
+                                ) as HTMLTextAreaElement | null;
+                              if (field) field.value = preset.url;
+                            }}
+                          >
+                            {preset.label}
+                          </Button>
+                        ))}
+                      </div>
+                      <Field>
+                        <FieldLabel htmlFor="fallback">
+                          ลิงก์วิดีโอหรือไลฟ์ ทีละบรรทัด
+                        </FieldLabel>
+                        <Textarea
+                          id="fallback"
+                          name="urls"
+                          rows={6}
+                          defaultValue={room.fallback
+                            .map((v) => `https://youtu.be/${v.id}`)
+                            .join("\n")}
+                          placeholder="วางลิงก์ lofi หรือเพลงที่อยากเปิดตอนคิวว่าง"
+                        />
+                        <FieldDescription>
+                          สูงสุด 20 คลิป เล่นวนตามลำดับ เมื่อมีคิวใหม่จะเปลี่ยนทันที
+                          ล้างข้อความทั้งหมดเพื่อปิดเพลงสำรอง
+                        </FieldDescription>
+                      </Field>
+                      <p className="text-sm text-muted-foreground">
+                        อยากได้สไตล์ lofi, acoustic หรือ instrumental?
+                        เลือกคลิปที่ชอบจาก YouTube แล้ววางลิงก์ไว้ที่นี่ ไม่เสียค่าใช้บริการเพิ่ม
+                      </p>
+                      <Button type="submit" disabled={busy}>
+                        บันทึกเพลงสำรอง
+                      </Button>
+                    </FieldGroup>
+                  </form>
+                </TabsContent>
+                <TabsContent value="bans">
+                  <div className="flex flex-col gap-4 py-4">
+                    {Object.entries(room.bans).length ? (
+                      Object.entries(room.bans).map(([videoId, ban]) => (
+                        <div
+                          key={videoId}
+                          className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium">{ban.title}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {ban.remaining
+                                ? `เปิดได้อีก ${ban.remaining} ครั้ง`
+                                : "บล็อกแล้ว"}
+                            </p>
+                            <form
+                              className="mt-2 flex items-center gap-2"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                const data = new FormData(event.currentTarget);
+                                void send({
+                                  action: "blacklist",
+                                  videoId,
+                                  remaining: Number(data.get("remaining")),
+                                });
+                              }}
+                            >
+                              <Input
+                                aria-label={`จำนวนครั้งที่เหลือสำหรับ ${ban.title}`}
+                                name="remaining"
+                                type="number"
+                                min={0}
+                                max={100}
+                                defaultValue={ban.remaining}
+                                className="w-20"
+                              />
+                              <Button
+                                variant="outline"
+                                type="submit"
+                                disabled={busy}
+                              >
+                                ตั้งใหม่
+                              </Button>
+                            </form>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() =>
+                              void send({ action: "unban", videoId })
+                            }
+                          >
+                            ปลดบล็อก
+                          </Button>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="py-4 text-muted-foreground">
+                        ยังไม่มีเพลงใน blacklist
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </DialogContent>
+          </Dialog>
+        )}
+      </Header>
+      <main className="mx-auto max-w-[1600px] px-5 py-7 md:px-10 md:py-10">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Badge variant="outline">
+                <AudioLines data-icon="inline-start" />
+                ห้อง {id}
+              </Badge>
+              <span className="text-sm text-muted-foreground">
+                {online ? "อัปเดตแบบสด" : "กำลังเชื่อมต่อใหม่…"}
+              </span>
+            </div>
+            <h1 className="text-3xl leading-snug font-bold md:text-4xl">
+              {room.rules.name}
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              {join
+                ? "เลือกเพลงที่อยากแบ่งปัน แล้วมาต่อคิวด้วยกัน"
+                : "เปิดพื้นที่ให้ทุกคนได้เลือกเพลงของตัวเอง"}
+            </p>
+          </div>
+          {isHost && join && (
+            <Button
+              variant="outline"
+              render={<Link href={`/${id}`} />}
+              nativeButton={false}
+            >
+              กลับหน้าควบคุมห้อง
+            </Button>
+          )}
+          {isHost && !join && (
+            <Button
+              disabled={busy || enabled}
+              onClick={() => {
+                if (room.playerDevice && room.playerDevice !== device)
+                  setTakeover(true);
+                else void claim(false);
+              }}
+            >
+              <MonitorPlay data-icon="inline-start" />
+              {enabled
+                ? "เครื่องนี้กำลังเป็นเครื่องเล่นหลัก"
+                : leaseLost
+                  ? "เชื่อมต่อเครื่องเล่นใหม่"
+                  : "ใช้เครื่องนี้เปิดเพลง"}
+            </Button>
+          )}
+        </div>
+        {(!online || error || leaseLost) && (
+          <Alert className="mb-6">
+            <WifiOff />
+            <AlertTitle>
+              {error ||
+                (leaseLost
+                  ? "พักเครื่องเล่นเพื่อป้องกันเปิดซ้ำหลายเครื่อง"
+                  : "กำลังเชื่อมต่อสถานะห้อง")}
+            </AlertTitle>
+            <AlertDescription>
+              คิวที่บันทึกแล้วยังอยู่ กรุณาตรวจอินเทอร์เน็ต{" "}
+              {leaseLost && "แล้วกดเชื่อมต่อเครื่องเล่นใหม่"}
+            </AlertDescription>
+          </Alert>
+        )}
+        <div
+          className={
+            join
+              ? "grid gap-7 lg:grid-cols-[0.85fr_1.15fr]"
+              : "grid gap-7 xl:grid-cols-[minmax(0,1fr)_390px]"
+          }
+        >
+          <section className="min-w-0">
+            {join ? (
+              <div className="flex flex-col gap-5">
+                <SongRequest room={id} />
+                <Card>
+                  <CardHeader>
+                    <CardTitle>กำลังเล่นในห้อง</CardTitle>
+                    <CardDescription>
+                      {room.current?.entryId ? "เพลงจากคิวของทุกคน" : "เพลงสำรอง"}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex gap-4">
+                      {room.current && (
+                        <Image
+                          unoptimized
+                          src={room.current.video.thumbnail}
+                          alt=""
+                          width={120}
+                          height={68}
+                          className="self-start rounded-lg"
+                        />
+                      )}
+                      <div>
+                        <h2 className="font-semibold">
+                          {room.current?.video.title || "ยังไม่มีเพลงกำลังเล่น"}
+                        </h2>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          {room.current?.video.channel || "ขอเพลงแรกได้เลย"}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                  <CardFooter>
+                    <p className="text-sm text-muted-foreground">
+                      เสียงและ MV เล่นที่เครื่องโฮสต์ คุณไม่ต้องเปิดเสียงมือถือ
+                    </p>
+                  </CardFooter>
+                </Card>
+              </div>
+            ) : (
+              <YouTubePlayer
+                room={room}
+                device={device}
+                enabled={enabled}
+                send={send}
+                reportPosition={(value) => {
+                  position.current = value;
+                }}
+              />
+            )}
+            {!join && (
+              <section className="mt-8">
+                <div className="mb-4 flex items-center justify-between">
+                  <h2 className="text-xl font-semibold">บรรยากาศไม่มีสะดุด</h2>
+                  <Badge variant="secondary">
+                    <Radio data-icon="inline-start" />
+                    เพลงสำรอง
+                  </Badge>
+                </div>
+                <div className="rounded-2xl border border-border bg-secondary p-5">
+                  <p className="font-medium">
+                    {room.fallback.length
+                      ? room.fallback.map((v) => v.title).join(" · ")
+                      : "ตั้งเพลงสำหรับช่วงที่คิวว่าง"}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    {room.fallback.length
+                      ? "เล่นวนเมื่อคิวว่าง และให้เพลงจากคิวเล่นก่อนเสมอ"
+                      : "โฮสต์เพิ่มเพลงหรือไลฟ์ lofi ได้ที่ ตั้งค่าห้อง › เพลงสำรอง"}
+                  </p>
+                </div>
+              </section>
+            )}
+            <section className="mt-8">
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                <ShieldBan className="size-5" />
+                กติกาของห้องนี้
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">
+                  ไม่เกิน {room.rules.maxMinutes} นาที
+                </Badge>
+                <Badge variant="outline">
+                  เพลงซ้ำเว้น {room.rules.repeatMinutes} นาที
+                </Badge>
+                <Badge variant="outline">
+                  คิวค้างคนละ {room.rules.maxPending} เพลง
+                </Badge>
+                <Badge variant="outline">
+                  {room.rules.approval
+                    ? "โฮสต์อนุมัติก่อนเล่น"
+                    : "ผ่านกฎแล้วเข้าคิวได้เลย"}
+                </Badge>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                ไม่รับคลิปจำกัดอายุหรือคลิปที่เปิดบนเว็บไม่ได้ โฮสต์ดูแลเพลงที่ไม่เหมาะสมและกำหนด
+                blacklist ได้
+              </p>
+            </section>
+          </section>
+          <aside className="flex min-w-0 flex-col gap-6">
+            {!join && (
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>แชร์ห้อง แชร์เพลง</CardTitle>
+                    <QrCode className="size-5 text-primary" />
+                  </div>
+                  <CardDescription>สแกนแล้ววางลิงก์เพลง ไม่ต้องสมัคร</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="flex flex-wrap items-center gap-5">
+                    <div className="rounded-xl bg-white p-3">
+                      {joinUrl && (
+                        <QRCodeSVG
+                          value={joinUrl}
+                          size={116}
+                          fgColor="#102b22"
+                          bgColor="#ffffff"
+                          level="M"
+                          title="สแกนเพื่อขอเพลง"
+                        />
+                      )}
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-3">
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        ส่งลิงก์นี้ให้เพื่อน
+                        <br />
+                        หรือสแกน QR ได้เลย
+                      </p>
+                      <Button
+                        variant="outline"
+                        onClick={() => void copy(joinUrl)}
+                      >
+                        <Copy data-icon="inline-start" />
+                        คัดลอกลิงก์
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        render={<Link href={`/${id}/join`} />}
+                        nativeButton={false}
+                      >
+                        หน้าขอเพลง
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+                <CardFooter>
+                  <p className="text-sm text-muted-foreground">
+                    QR นี้ใช้ขอเพลงเท่านั้น ไม่มีสิทธิ์โฮสต์
+                  </p>
+                </CardFooter>
+              </Card>
+            )}
+            <section className="rounded-2xl border border-border bg-card">
+              <div className="flex items-center justify-between gap-3 p-5">
+                <h2 className="flex items-center gap-2 text-xl font-semibold">
+                  <ListMusic className="size-5" />
+                  คิวเพลง <Badge variant="secondary">{queue.length}</Badge>
+                </h2>
+                <span className="flex items-center gap-1 text-sm text-muted-foreground">
+                  <Clock3 className="size-4" />~{pendingMinutes} นาที
+                </span>
+              </div>
+              <Separator />
+              <Tabs defaultValue="queue" className="p-4">
+                <TabsList className="w-full">
+                  <TabsTrigger value="queue">ถัดไป</TabsTrigger>
+                  <TabsTrigger value="history">เล่นแล้ว / นำออก</TabsTrigger>
+                </TabsList>
+                <TabsContent value="queue">
+                  <div className="flex max-h-[660px] flex-col overflow-y-auto">
+                    {queue.length ? (
+                      queue.map((entry, index) => (
+                        <article
+                          key={entry.id}
+                          className="flex gap-3 border-b border-border py-4 last:border-b-0"
+                        >
+                          <span className="mt-1 w-5 shrink-0 text-sm text-muted-foreground tabular-nums">
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
+                          <Image
+                            unoptimized
+                            src={entry.video.thumbnail}
+                            alt=""
+                            width={80}
+                            height={45}
+                            className="h-auto w-20 self-start rounded-md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="line-clamp-2 text-sm leading-relaxed font-medium">
+                              {entry.video.title}
+                            </h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {formatTime(entry.video.seconds)}
+                              {entry.status === "pending" && " · รออนุมัติ"}
+                            </p>
+                            {isHost && (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {entry.status === "pending" && (
+                                  <Button
+                                    size="icon-sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    aria-label={`อนุมัติ ${entry.video.title}`}
+                                    onClick={() =>
+                                      void send({
+                                        action: "approve",
+                                        entryId: entry.id,
+                                      })
+                                    }
+                                  >
+                                    <Check />
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  disabled={busy}
+                                  aria-label={`นำ ${entry.video.title} ออกจากคิว`}
+                                  onClick={() =>
+                                    void send({
+                                      action: "remove",
+                                      entryId: entry.id,
+                                    })
+                                  }
+                                >
+                                  <Trash2 />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  disabled={busy}
+                                  aria-label={`Blacklist ${entry.video.title}`}
+                                  onClick={() => {
+                                    setBanVideo(entry.video);
+                                    setAllowance(0);
+                                  }}
+                                >
+                                  <ShieldBan />
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </article>
+                      ))
+                    ) : (
+                      <Empty className="py-12">
+                        <EmptyHeader>
+                          <EmptyMedia variant="icon">
+                            <Music2 />
+                          </EmptyMedia>
+                          <EmptyTitle>ยังไม่มีเพลงในคิว</EmptyTitle>
+                          <EmptyDescription>
+                            เพลงแรกของห้องอาจเป็นเพลงของคุณ
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    )}
+                  </div>
+                </TabsContent>
+                <TabsContent value="history">
+                  <div className="flex max-h-[540px] flex-col overflow-y-auto">
+                    {history.length ? (
+                      history.map((entry) => (
+                        <article
+                          key={entry.id}
+                          className="flex items-start gap-3 border-b border-border py-4 last:border-b-0"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-sm font-medium">
+                              {entry.video.title}
+                            </h3>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              {entry.status === "played"
+                                ? "เล่นแล้ว"
+                                : entry.reason || "นำออกแล้ว"}
+                            </p>
+                          </div>
+                          {isHost && (
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`Blacklist ${entry.video.title}`}
+                              onClick={() => {
+                                setBanVideo(entry.video);
+                                setAllowance(0);
+                              }}
+                            >
+                              <ShieldBan />
+                            </Button>
+                          )}
+                        </article>
+                      ))
+                    ) : (
+                      <p className="py-7 text-center text-sm text-muted-foreground">
+                        ประวัติเพลงจะแสดงที่นี่
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </section>
+            {!join && <SongRequest room={id} />}
+          </aside>
+        </div>
+        {isHost && room.current && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setBanVideo(room.current!.video);
+                setAllowance(0);
+              }}
+            >
+              <ShieldBan data-icon="inline-start" />
+              Blacklist เพลงปัจจุบัน
+            </Button>
+            {!enabled && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  void send({ action: "skip", currentKey: room.current!.key })
+                }
+              >
+                ข้ามเพลงปัจจุบัน
+              </Button>
+            )}
+          </div>
+        )}
+        <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-sm text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <Headphones className="size-4" />
+            เพลงดี ๆ มีไว้แชร์ · DEKGP Queue
+          </span>
+          <span>
+            ห้องหมดอายุ{" "}
+            {new Date(room.expiresAt).toLocaleString("th-TH", {
+              timeZone: "Asia/Bangkok",
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}{" "}
+            หากโฮสต์ไม่กลับมาใช้
+          </span>
+        </footer>
+      </main>
+      <Dialog
+        open={Boolean(recovery)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRecovery("");
+            sessionStorage.removeItem(`recovery:${id}`);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>เก็บกุญแจห้องนี้ไว้ก่อน</DialogTitle>
+            <DialogDescription>
+              ใช้กู้คิว กฎ และสิทธิ์โฮสต์เมื่อเปลี่ยนเครื่อง อย่าแชร์รหัสนี้กับผู้ขอเพลง
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="recovery-secret">รหัสกู้สิทธิ์โฮสต์</FieldLabel>
+              <Input
+                id="recovery-secret"
+                readOnly
+                value={recovery}
+                autoComplete="off"
+              />
+            </Field>
+            <Button
+              onClick={() =>
+                download(
+                  `DEKGP-room-${id}.txt`,
+                  `DEKGP Queue\nRoom: ${id}\nHost recovery code: ${recovery}\nURL: ${window.location.origin}\nKeep this code private. Room expires after 7 days of host inactivity.`,
+                )
+              }
+            >
+              <Download data-icon="inline-start" />
+              ดาวน์โหลดรหัสเก็บไว้
+            </Button>
+            <Button variant="outline" onClick={() => void copy(recovery)}>
+              <KeyRound data-icon="inline-start" />
+              คัดลอกรหัสลับ
+            </Button>
+          </FieldGroup>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={Boolean(banVideo)}
+        onOpenChange={(open) => {
+          if (!open) setBanVideo(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Blacklist เพลงนี้</DialogTitle>
+            <DialogDescription>
+              {banVideo?.title} — กำหนดสิทธิ์เริ่มเล่นเพิ่มเติม นับรวมทั้งห้อง
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="allowance">อนุญาตให้เปิดได้อีกกี่ครั้ง</FieldLabel>
+              <Input
+                id="allowance"
+                type="number"
+                min={0}
+                max={100}
+                value={allowance}
+                onChange={(event) => setAllowance(Number(event.target.value))}
+              />
+              <FieldDescription>
+                0 = หยุดและบล็อกทันที หากเพลงเริ่มเล่นแล้ว จำนวนที่ตั้งคือสิทธิ์สำหรับครั้งถัดไป
+              </FieldDescription>
+            </Field>
+            <Button
+              disabled={
+                busy ||
+                !Number.isInteger(allowance) ||
+                allowance < 0 ||
+                allowance > 100
+              }
+              variant="destructive"
+              onClick={() => {
+                void send({
+                  action: "blacklist",
+                  videoId: banVideo?.id,
+                  remaining: allowance,
+                }).then((ok) => {
+                  if (ok) setBanVideo(null);
+                });
+              }}
+            >
+              <ShieldBan data-icon="inline-start" />
+              ยืนยัน blacklist
+            </Button>
+          </FieldGroup>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={takeover} onOpenChange={setTakeover}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ย้ายเครื่องเล่นหลัก?</DialogTitle>
+            <DialogDescription>
+              เครื่องเดิมจะหยุดเล่นเมื่อได้รับสถานะใหม่ เครื่องนี้จะเปิด MV
+              ต่อจากตำแหน่งที่บันทึกล่าสุด
+            </DialogDescription>
+          </DialogHeader>
+          <Button disabled={busy} onClick={() => void claim(true)}>
+            {busy && <Loader2 className="animate-spin" />}ย้ายมาเปิดที่เครื่องนี้
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

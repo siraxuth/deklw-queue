@@ -1,3 +1,41 @@
+# DEKGP Queue — mandatory project rules
+
+## Product
+
+- School music queue, Thai-first, host plays a visible YouTube MV; guests submit links.
+- Keep all core flows free on the existing Linux server. No paid AI, subscriptions, card requirements, automatic billing or paid fallbacks.
+- Never claim content filtering guarantees safe lyrics or imagery. Fail closed when metadata cannot be verified.
+- One playback device per room. Server controls FIFO order, permissions, counters, cooldowns and idempotency. Never trust client video metadata.
+- Blacklist remaining allowance counts actual first playback, once per entry. Immediate ban stops playback. Ordinary songs may repeat after the room cooldown.
+- Expire rooms after seven days of host inactivity. Guest actions never renew expiry. Delete all room data and cache via cascading cleanup. Never log room contents or secrets or put ephemeral tables into long-term backups.
+
+## Stack and dependencies
+
+- Next.js App Router, TypeScript, PostgreSQL, Tailwind CSS v4, shadcn/ui Base UI, free Magic UI.
+- ALWAYS use the latest compatible stable versions when installing and before delivery. Do not pin numeric versions in package.json; dependency values must be `latest`.
+- Commit package-lock.json for the verified dependency set. Production deploys use npm ci. Upgrades must run all checks before release. No runtime auto-updates.
+- Tailwind must stay on latest v4. If latest moves to v5, stop the upgrade and resolve the explicit v4 requirement rather than silently changing the stack.
+- UI controls MUST be shadcn/ui based on Base UI. Do not add Radix controls or build replacement buttons, inputs, dialogs, selects, alerts, badges, skeletons, etc.
+- Consult current shadcn CLI docs before adding components. Install only used components. Inspect imported registry source and fix project-rule violations.
+- Use existing shadcn variants and semantic tokens. Magic UI is decoration only, never a replacement for controls.
+- Extract application components only when used repeatedly or required as an integration boundary (YouTube, QR, providers). Do not create speculative wrappers.
+
+## Corporate identity / visual CI
+
+- Black / white / mint. Approximate visible area allocation: 60% main surfaces, 30% supporting surfaces, 10% accent.
+- All colors use semantic tokens; QR contrast and media are allowed fixed-color integration exceptions.
+- Support Light / Dark / System, Thai typography, desktop, phone, touch, keyboard and reduced motion.
+- FORBIDDEN: all `tracking-*`, arbitrary tracking classes and unusual CSS `letter-spacing`, including in imported component files.
+- Use self-hosted Sarabun. Body >=16px; routine labels >=14px. Keep MV visible and unobscured. Never add fake audio-only/background playback or ad removal.
+
+## Continuous integration / release CI
+
+- Run npm run check:rules, npm run typecheck, npm run lint, npm test and npm run build before delivery.
+- Cover queue concurrency, idempotency, permissions, blacklist, recovery, expiry and unavailable external services at meaningful integration boundaries.
+- Run optional PostgreSQL integration checks when TEST_DATABASE_URL is provided. Never run destructive checks on production data.
+- Verify desktop/mobile browser flows when a browser is available. Report unverified browsers and YouTube/network limitations honestly.
+- Do not push or deploy without user authorization. Keep tested local commits reviewable. Do not commit secrets, .env, node_modules, databases or generated build artifacts.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

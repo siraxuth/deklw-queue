@@ -1,36 +1,126 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DEKGP Queue
 
-## Getting Started
+ระบบคิวเพลง YouTube สำหรับโรงเรียนและรถทัวร์ ใช้ Linux server ที่มีอยู่ โฮสต์เปิด MV นักเรียนสแกน QR วางลิงก์ แล้วระบบเล่นตามคิว รองรับภาษาไทย มือถือ คอมพิวเตอร์ และ Light / Dark / System
 
-First, run the development server:
+## เริ่มใช้งาน
+
+ต้องมี Node.js stable รุ่นล่าสุดที่ Next.js รองรับ, npm และ PostgreSQL stable ล่าสุด เซิร์ฟเวอร์ต้องออกอินเทอร์เน็ตไป YouTube ได้
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+npm run setup
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+คำสั่ง setup สร้าง `.env` แบบอ่านได้เฉพาะเจ้าของและแสดงรหัสโรงเรียนครั้งเดียว บันทึกรหัสนี้ไว้ให้ครู ห้ามแจกให้นักเรียน หากมี `.env` อยู่แล้วจะไม่เขียนทับ
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+แก้ `.env`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `DATABASE_URL`: ฐานข้อมูล PostgreSQL สำหรับระบบนี้โดยเฉพาะ
+- `APP_URL`: URL จริง เช่น `https://queue.dekgp.com` ต้องตรงกับ origin ที่เปิดเว็บ
+- `YOUTUBE_API_KEY`: key ของโปรเจกต์ที่เปิด YouTube Data API v3 ตาม [คู่มือ Google](https://developers.google.com/youtube/v3/getting-started) จำกัด key ให้ใช้ API นี้และ IP ขาออกของเซิร์ฟเวอร์
+- `SESSION_SECRET`: สร้างให้แล้วโดย setup ห้ามเปิดเผย
+- `SCHOOL_CODE_HASH`: SHA-256 ของรหัสโรงเรียน สร้างให้แล้วโดย setup
+- `YOUTUBE_DAILY_BUDGET`: เพดานการเรียกตรวจ metadata ต่อวัน ค่าเริ่มต้น 9,000 ปรับให้ต่ำกว่าโควตาของ Google project จริง รีเซ็ตตามเวลา Pacific
+- `YOUTUBE_REGION`: ประเทศที่เครื่องเล่นใช้งาน ค่าเริ่มต้น TH
+- `COOKIE_SECURE`: true เมื่อใช้ HTTPS สำหรับทดลอง localhost HTTP เท่านั้นให้ใช้ false
 
-## Learn More
+สำหรับเครื่องพัฒนา เปลี่ยน `APP_URL=http://localhost:3000` และ `COOKIE_SECURE=false`
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run db:migrate
+npm run dev
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+เปิด `http://localhost:3000` ใส่รหัสโรงเรียน สร้างห้อง และดาวน์โหลดรหัสกู้ห้องก่อนปิดหน้าต่าง กด “ใช้เครื่องนี้เปิดเพลง” เพื่อเป็นเครื่องเล่นหลัก
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## พฤติกรรมที่ทำงานแล้ว
 
-## Deploy on Vercel
+- โฮสต์ที่ได้รับสิทธิ์โรงเรียนสร้างห้องอัตโนมัติหลังยืนยัน เครื่องเดิมเปิดหน้าแรกแล้วกลับเข้าห้องล่าสุด หากหมดอายุสร้างใหม่ได้
+- QR ใช้เข้า `/{room}/join` ผู้ฟังไม่ต้องล็อกอิน ไม่เปิดเสียงซ้ำบนมือถือ
+- ตรวจชื่อช่อง ชื่อเพลง ความยาว เรตอายุ การฝังเว็บ และประเทศจาก YouTube ฝั่งเซิร์ฟเวอร์ก่อนเพิ่มคิว ไม่ดาวน์โหลดหรือแยกเสียง
+- FIFO จาก transaction ที่สำเร็จ เพิ่มพร้อมกันไม่เขียนทับกัน มี request ID ป้องกันส่งซ้ำหลังเน็ตหลุด
+- ค่าเริ่มต้น: เพลงไม่เกิน 10 นาที, เว้นเพลงเดิม 20 นาที, ขอเพลงทุก 30 วินาที, ค้างได้คนละ 5 เพลง โฮสต์แก้ได้ และเปิดอนุมัติทุกเพลงได้
+- Blacklist ตั้งให้เล่นได้อีก N ครั้ง หักครั้งเดียวเมื่อรายการเริ่มเล่นจริง 0 หยุดและบล็อกทันที เพลงที่เริ่มเล่นก่อนตั้ง N>0 เล่นต่อได้และ N ใช้กับครั้งถัดไป
+- โฮสต์ลบ ข้าม หยุด เล่น กรอเวลา ปรับเสียง และเปิดเต็มจอได้ ใช้ native controls ของ YouTube ได้ด้วย
+- เพลงสำรองรองรับคลิปหรือไลฟ์ และรายการหลายลิงก์เล่นวน มีคิวใหม่แทรกแล้วเล่นทันที คลิปสำรองที่เกิด playback error ถูกนำออกเพื่อไม่วนพังซ้ำ
+- เครื่องเล่นหลักใช้ lease 45 วินาที heartbeat ทุก 10 วินาที เมื่อเสียการเชื่อมต่อ heartbeat จะพักเครื่องเพื่อกันเสียงซ้ำ การย้ายเครื่องต้องยืนยันและมีผลเมื่อเครื่องเก่าได้รับสถานะใหม่ เครือข่ายขาดอาจทำให้หยุดไม่พร้อมกันทันที
+- บันทึกตำแหน่งประมาณทุก 10 วินาที การกู้คืนอาจย้อนกลับเล็กน้อย เมื่อกลับมาเล่นต้องกดเริ่มหากเบราว์เซอร์บล็อก autoplay
+- รหัสกู้แยกจากรหัสห้อง ใช้กู้โดยไม่ต้องมีบัญชี และหมุน host token เพื่อยกเลิกสิทธิ์เครื่องเก่า รหัสกู้เดิมยังใช้ได้จนห้องหมดอายุ เก็บอย่างปลอดภัย
+- ห้องอยู่ได้ตราบใดที่โฮสต์กลับมาใช้งานภายใน 7 วัน ผู้ฟังไม่ต่ออายุให้ห้อง ครบเวลาแล้วเข้าถึงไม่ได้ทันที และ cleanup ล้างข้อมูลภายใน 15 นาทีเมื่อเปิด timer
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## ติดตั้ง Linux production
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. เตรียม DNS `queue.dekgp.com` ชี้ไปเซิร์ฟเวอร์ และ HTTPS certificate ใช้ Certbot/Let's Encrypt ได้
+2. สร้าง Linux user `queue` และฐานข้อมูล PostgreSQL เฉพาะแอป ให้สิทธิ์เฉพาะฐานข้อมูลนี้ โค้ดอยู่ `/srv/dekgp-queue` ตั้ง `.env` ให้ user นี้อ่านได้เท่านั้น
+3. ติดตั้งและตรวจโค้ด:
+
+```bash
+npm ci
+npm run db:migrate
+npm run check
+```
+
+คำสั่ง build จัดไฟล์ static และฟอนต์ไว้ใน standalone ให้อัตโนมัติ ทดลอง production ในเครื่องด้วย `npm start` ได้ ตัวเริ่มอ่าน `.env` และ bind ที่ 127.0.0.1 ถ้าต้องการ interface อื่นให้ตั้ง `QUEUE_BIND_HOST`
+
+4. แก้ path Node/npm ใน `deploy/*.service` ให้ตรงเครื่อง คัดลอก service และ timer ไป `/etc/systemd/system/` แล้วเปิด `queue.service` และ `queue-cleanup.timer`
+5. ใส่ `deploy/nginx.conf` ใน nginx ปรับ certificate paths ตรวจด้วย `nginx -t` ก่อน reload ห้ามเปิดพอร์ต Node 3000 หรือ PostgreSQL สู่สาธารณะ reverse proxy ต้องเขียนทับ X-Real-IP ตามตัวอย่าง
+6. ตรวจ `/api/health`: 200 ready เมื่อฐานข้อมูลและ configuration พร้อม endpoint นี้ไม่ตรวจโควตา/ความถูกต้องของ YouTube key ต้องทดลองเพลงจริงเพิ่ม
+7. ตรวจหน้าโฮสต์จากคอม และสแกนจากโทรศัพท์จริง ทดลองฟังเสียงและกรอ MV
+
+สำหรับ 1,000 ผู้เชื่อมต่อ nginx ต้องมี `worker_connections` อย่างน้อย 8192 และ file descriptor limit เพียงพอ เพราะแต่ละผู้ใช้มีทั้ง client socket และ upstream socket ตัวอย่าง systemd ตั้ง `LimitNOFILE=16384` ให้แอปแล้ว ปรับ limit ของ nginx ตาม distribution ด้วย
+
+ใช้ SSE โดยปิด proxy buffering และ timeout อย่างน้อย 75 วินาที มี heartbeat 20 วินาที PostgreSQL LISTEN/NOTIFY แจ้งแต่ละ Node process และอ่าน snapshot ใหม่ หาก event หลุดจะรีเฟรชอย่างน้อยทุก 15 วินาที
+
+### Deploy และ rollback
+
+เก็บ source + lockfile ของรุ่นที่ผ่านตรวจ Build release ใหม่แยก directory ก่อนสลับ service ไป release นั้นและ restart ตรวจ health กับการเข้าห้อง หากผิดปกติสลับกลับ release เดิม Schema ปัจจุบันเป็น additive และ migration รันซ้ำได้ อย่าอัปเดต PostgreSQL major แบบอัตโนมัติ
+
+### ข้อมูลและการลบ
+
+ตาราง `queue_rooms` เก็บคิว กฎ ประวัติ blacklist และ hash ของรหัสลับ `queue_video_cache` ผูกด้วย foreign key cascade ตาราง `queue_limits` เก็บ hash ของตัวนับชั่วคราวและ `queue_api_budget` เก็บยอดเรียกรายวัน ไม่มีชื่อจริงของนักเรียน
+
+ห้ามนำข้อมูลห้องไป backup ระยะยาว ไม่เปิด log request body/cookie/SQL parameters การรับประกันลบทั้งหมดภายในนโยบายนี้ต้อง **ยกเว้นฐานข้อมูลคิวจาก snapshot, WAL archive, VM backup และ database backup ของผู้ให้บริการ** มิฉะนั้นสำเนาที่อยู่นอกแอปจะยังคงอยู่ตาม retention ของผู้ให้บริการ คง backup เฉพาะ source, migration และ system configuration ที่ไม่มีข้อมูลห้อง
+
+ผู้ดูแลตรวจ timer ด้วย `systemctl list-timers` และสั่ง `npm run db:cleanup` เองได้ stdout แสดงเฉพาะจำนวนห้องที่ลบ
+
+### เปลี่ยนรหัสโรงเรียน
+
+สร้าง SHA-256 จากรหัสใหม่ผ่านเครื่องมือภายในที่เชื่อถือได้ แล้วแทน `SCHOOL_CODE_HASH` และ restart บริการ สิทธิ์สร้างห้องที่ผูกกับรหัสเก่าจะใช้ไม่ได้ ห้องและสิทธิ์โฮสต์เดิมยังอยู่ การกู้สิทธิ์ใช้รหัสกู้เฉพาะห้อง
+
+## ฟรีและขอบเขต YouTube
+
+ไม่มีบริการเสียเงิน ไม่มี AI เสียเงิน ไม่มีการสมัครสมาชิกของผู้ฟัง และไม่มี automatic paid fallback การค้นหาในแอปถูกตัดออกเพื่อลดการใช้โควตา ใช้ลิงก์ตรงและแคช metadata เฉพาะห้อง 6 ชั่วโมง เมื่อ key/โควตา/API ไม่พร้อม จะไม่รับเพลงที่ตรวจไม่ได้ เพลงที่ตรวจและอยู่ในคิวแล้วเปิดด้วย IFrame Player ต่อได้ตามสถานะ YouTube
+
+โดเมน เซิร์ฟเวอร์ ไฟ อินเทอร์เน็ต และข้อจำกัด/โฆษณาของ YouTube ยังเป็นต้นทุนหรือเงื่อนไขภายนอก ระบบไม่รับรองว่าทุกวิดีโอจะเปิดได้ทุกเครื่องทุกเวลา ไม่รองรับการดาวน์โหลด ออฟไลน์ การซ่อน player เล่นเสียง หรือปิดโฆษณา ตัวกรองจาก metadata ไม่รู้เนื้อหาทั้งเพลง หากต้องคุมเข้มให้เปิดอนุมัติทุกเพลง
+
+## API โดยย่อ
+
+ทุก POST ต้องมี Origin ตรง APP_URL และ JSON body ไม่เกิน 16 KiB Cookie เป็น HttpOnly + SameSite=Lax และ Secure เมื่อ production
+
+| Endpoint                     | หน้าที่                                                   |
+| ---------------------------- | ------------------------------------------------------ |
+| `POST /api/session`          | `{code}` ยืนยันสิทธิ์โรงเรียน                                |
+| `GET /api/rooms`             | ห้องล่าสุดที่ยังมีสิทธิ์โฮสต์                                     |
+| `POST /api/rooms`            | `{action:"create"}` หรือ `{action:"recover",room,code}` |
+| `GET /api/rooms/{id}`        | public snapshot พร้อม host flag จาก session             |
+| `POST /api/rooms/{id}`       | preview/enqueue หรือคำสั่งโฮสต์                            |
+| `GET /api/rooms/{id}/events` | SSE snapshot พร้อม version                              |
+| `GET /api/health`            | สถานะฐานข้อมูลและ configuration                          |
+
+คำสั่งผู้ฟัง: `preview` + url, `enqueue` + url + requestId UUID
+คำสั่งโฮสต์: `rules`, `approve`, `remove`, `blacklist`, `unban`, `fallback`, `claim`, `heartbeat`, `touch`, `started`, `ended`, `failed`, `pause`, `seek`, `skip` รูปแบบ typed/validated อยู่ `src/lib/server/actions.ts`
+
+## ตรวจสอบและวัดสมรรถนะ
+
+```bash
+npm run check
+TEST_DATABASE_URL=postgresql://.../queue_test npm test
+```
+
+ทดสอบ PostgreSQL integration เฉพาะฐานทดสอบ คำสั่งสร้างตารางและลบเฉพาะแถว test UUID ไม่ใช้กับ production Workflow CI เปิด PostgreSQL service และรัน integration ด้วย
+
+`npm run test:load` เปิด 50 SSE connections ต่อ room ID ต้องตั้ง LOAD_TEST_URL และ LOAD_TEST_ROOMS เป็นห้องทดสอบ 20 ห้อง ถ้าต้องการวัด latency ส่ง LOAD_TEST_HOST_COOKIE ของโฮสต์ห้องแรก ทดสอบจะเปลี่ยนชื่อห้องแรกเป็น Load probe timestamp จึงห้ามใช้ห้องใช้งานจริง ผลรายงานจำนวนเปิดสำเร็จและ latency p95 ของห้องแรก CPU/RAM ต้องวัดด้วยเครื่องมือระบบประกอบ
+
+เป้าหมาย 1,000 connections และ delivery p95 <=2 วินาทีต้องตรวจบน Linux server จริง ตัวเลขบนเครื่องพัฒนาไม่ใช่การรับรองกำลัง production Safari/iOS และ YouTube จริงต้องทดสอบบนอุปกรณ์จริง
+
+ดู `VERIFICATION.md` สำหรับผลตรวจของชุด source ที่ส่งมอบ และ `AGENTS.md` สำหรับกฎ CI, latest dependencies, Base UI และข้อห้าม letter spacing

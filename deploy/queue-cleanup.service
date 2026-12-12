@@ -1,0 +1,14 @@
+[Unit]
+Description=Remove expired DEKGP rooms and caches
+After=postgresql.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=60
+User=queue
+WorkingDirectory=/srv/dekgp-queue
+EnvironmentFile=/srv/dekgp-queue/.env
+ExecStart=/usr/bin/npm run db:cleanup
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077

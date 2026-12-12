@@ -4,23 +4,51 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+    "build": "next build && node scripts/package.mjs",
+    "start": "node scripts/start.mjs",
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
+    "db:cleanup": "tsx --env-file-if-exists=.env scripts/cleanup.ts",
+    "check:rules": "node scripts/check-rules.mjs",
+    "check": "npm run check:rules && npm run typecheck && npm run lint && npm test && npm run build",
+    "setup": "tsx scripts/setup.ts",
+    "test:load": "tsx --env-file-if-exists=.env scripts/load-test.ts"
   },
   "dependencies": {
-    "next": "16.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "@base-ui/react": "latest",
+    "@fontsource/sarabun": "latest",
+    "class-variance-authority": "latest",
+    "cn": "latest",
+    "lucide-react": "latest",
+    "next": "latest",
+    "next-themes": "latest",
+    "pg": "latest",
+    "qrcode.react": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "shadcn": "latest",
+    "sonner": "latest",
+    "tw-animate-css": "latest",
+    "zod": "latest"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^10",
-    "eslint-config-next": "16.5.1",
-    "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  }
+    "@electric-sql/pglite": "latest",
+    "@eslint/js": "latest",
+    "@next/eslint-plugin-next": "latest",
+    "@tailwindcss/turbopack": "latest",
+    "@types/node": "latest",
+    "@types/pg": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@types/youtube": "latest",
+    "eslint": "latest",
+    "eslint-plugin-react-hooks": "latest",
+    "tailwindcss": "latest",
+    "tsx": "latest",
+    "typescript": "latest",
+    "typescript-eslint": "latest"
+  },
+  "type": "module"
 }

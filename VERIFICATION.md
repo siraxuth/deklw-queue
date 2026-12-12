@@ -1,0 +1,63 @@
+# ผลตรวจ DEKGP Queue
+
+ตรวจเมื่อ 13 ธันวาคม 2026 (Asia/Bangkok) เป็นผลในสภาพแวดล้อมพัฒนา ไม่ใช่การ deploy หรือรับรองเครือข่ายโรงเรียน
+
+## ตรวจโค้ดและ build
+
+- `npm ci` ผ่าน: ติดตั้งซ้ำจาก lockfile ได้โดยไม่ใช้ force หรือ legacy-peer-deps
+- `npm run check:rules` ผ่าน: manifest ใช้ latest, dependencies หลักเป็น stable, Tailwind v4, ไม่มี Radix UI และไม่มี tracking/letter-spacing ใน source
+- `npm run typecheck` ผ่าน
+- `npm run lint` ผ่าน
+- `npm test` รอบส่งมอบ: 15 ผ่าน, 2 integration ข้ามเมื่อไม่ได้ระบุ test environment ไม่มีกรณีล้มเหลว
+- `npm run build` ผ่าน พร้อม standalone server, static assets และฟอนต์ที่จัดเก็บเอง
+- PostgreSQL integration รันแยกผ่าน: 30 concurrent queue writes, 50 concurrent shared reads, idempotency, LISTEN/NOTIFY, guest ไม่ต่ออายุ และห้องหมดอายุถูกปฏิเสธ
+- HTTP integration รันแยกผ่านทั้ง dev และ production build: รหัสโรงเรียน สิทธิ์ host/guest, Origin guard, metadata ใช้งานไม่ได้, เพิ่มเพลงซ้ำ, SSE, player lease, blacklist allowance, seek, recovery และ expiry
+- YouTube Data API boundary ทดสอบด้วย mocked upstream response ครอบคลุม duration, age restriction, embedding, region, malformed payload, 403 และ budget exhausted ไม่ได้ใช้ Google API key จริง
+
+## Browser และ YouTube จริง
+
+ตรวจผ่าน in-app browser บน desktop และ viewport มือถือ 390px:
+
+- สร้างห้องจากรหัสโรงเรียน แสดงรหัสกู้และ QR
+- บันทึกชื่อห้องและสวิตช์อนุมัติเพลง ค่ากลับมาจากเซิร์ฟเวอร์ถูกต้อง
+- หน้าขอเพลง ตรวจ preview จากข้อมูล fixture ในฐานทดสอบ เพิ่มคิว และอนุมัติจากหน้าโฮสต์
+- โหลด YouTube IFrame จริงและเล่นวิดีโอตัวอย่างของ Google for Developers `M7lc1UVf-VE` ได้ สังเกตภาพวิดีโอและเวลาที่เดินจริง ไม่ใช่ภาพ mock player
+- ปุ่มหยุดของแอปเปลี่ยนสถานะ player เป็น pause
+- แถบกรอของแอปสั่งให้ตัวเล่น YouTube กลับไปเวลา 0 ได้ ตรวจพบเวลาใน native YouTube player เปลี่ยนตรงกัน
+- Light และ Dark แสดงผลได้ ไม่มี browser console error ในช่วงที่ตรวจ
+- หน้า join บน viewport มือถือใช้งานได้ ไม่มีความกว้างเอกสารเกิน viewport ในจุดที่ตรวจ
+
+ยังไม่ได้ตรวจการได้ยินเสียงผ่านลำโพงจริง Safari, iPhone, Android จริง หรือการตัดต่ออินเทอร์เน็ตบนรถทัวร์ การทดสอบ player ใช้ metadata fixture จึงไม่ได้ยืนยันเส้นทางเรียก YouTube Data API สำเร็จด้วย key จริง
+
+## โหลด 20 ห้อง / 1,000 ผู้เชื่อมต่อ
+
+ทดสอบ production build กับ PostgreSQL ท้องถิ่น จำลองเปิดพร้อมกัน 20 ห้อง ห้องละ 50 SSE connections เป็นเวลาประมาณ 32 วินาที
+
+| ตัววัด                               |                 ผล |
+| ---------------------------------- | -----------------: |
+| จำนวนที่คาดหวัง                       |              1,000 |
+| เปิดสำเร็จ                           |              1,000 |
+| คำขอล้มเหลว                         |                  0 |
+| ตัวอย่าง event latency               | 50 ผู้เชื่อมต่อในห้องแรก |
+| Delivery p95                       |              80 ms |
+| Node server memory high-water mark |     ประมาณ 373 MiB |
+
+วัด latency จากการเปลี่ยนชื่อกฎของห้องทดสอบ ไม่นับ initial snapshots หรือ heartbeat ซ้ำ ใช้ห้องที่ไม่มีประวัติสะสม ไม่ได้วัดคิวหนาแน่นตลอดวัน ความเร็วสตรีม YouTube จำนวนผู้ชมวิดีโอพร้อมกันทุกห้อง หรือ CPU peak ตัวเลข memory ไม่รวม PostgreSQL, browser และตัวสร้างโหลด
+
+การทดสอบครั้งแรกพบ connection failures ภายใต้ burst จึงแก้ให้ read snapshots ของห้องเดียวกันแชร์คำขอที่ยังทำงานอยู่ แยก listener ออกจาก request pool และคงเส้นทาง refresh สำรองไว้ ผลในตารางเป็นรอบหลังแก้ ไม่รับรองว่า Linux server และเครือข่ายจริงจะได้ตัวเลขเดียวกัน
+
+## Dependency policy
+
+ใช้ `latest` ทุก dependency ใน package.json และเก็บ lockfile ของชุดที่ตรวจผ่าน ไม่ใช้ numeric version pin ใน manifest ชุดตรวจนี้ใช้ Next.js 16.5.1, React 19.3.1, Tailwind 4.3.5, shadcn CLI 4.24.1 และ Base UI 1.9.0
+
+TypeScript ที่ resolver เลือกคือ 6.0.3 ซึ่งเป็น stable ล่าสุดที่เข้ากับ peer constraint ของ typescript-eslint 8.75.0 (`<6.1.0`) แม้ upstream TypeScript มี 7.0.2 แล้ว ไม่ได้ใช้ force/legacy-peer-deps หรือ prerelease เพื่อข้ามความเข้ากันได้ ต้องตรวจ compatibility ใหม่เมื่ออัปเดตครั้งต่อไป
+
+## ก่อนใช้ที่โรงเรียน
+
+1. ตั้งค่าฐานข้อมูลจริง APP_URL, รหัสโรงเรียน, SESSION_SECRET และ YouTube API key ของโรงเรียน
+2. ติดตั้ง HTTPS, nginx และ cleanup timer ตาม README
+3. ทดลองเพลงจริงจากโทรศัพท์และเครื่องโฮสต์ รวมคลิปที่ embed ไม่ได้และกรณีโควตาหมด
+4. ทดสอบกำลังเครื่อง/เครือข่ายจริงและการคืนสถานะเมื่ออินเทอร์เน็ตขาด
+5. ตรวจนโยบาย backup ของผู้ให้บริการให้ตรงข้อกำหนดลบข้อมูลห้อง
+
+ยังไม่ได้เชื่อมต่อเซิร์ฟเวอร์ Linux ของโรงเรียนหรือเผยแพร่ที่ queue.dekgp.com และยังไม่ได้รัน GitHub Actions บน remote repository
