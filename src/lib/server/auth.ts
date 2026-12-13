@@ -4,6 +4,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
+import { isIP } from "node:net";
 import { cookies } from "next/headers";
 import { AppError } from "../domain";
 import { rateLimit } from "./db";
@@ -71,14 +72,23 @@ export function originGuard(request: Request) {
   if (!allowed.has(request.headers.get("origin") || ""))
     throw new AppError("ที่มาของคำขอไม่ถูกต้อง", 403);
 }
+export function clientIp(request: Request) {
+  // This opt-in is only for the isolated, unpublished web service behind cloudflared.
+  const value =
+    request.headers.get(
+      process.env.TRUST_CLOUDFLARE_PROXY === "true"
+        ? "cf-connecting-ip"
+        : "x-real-ip",
+    ) || "";
+  return isIP(value) ? value : "local";
+}
 export async function ipLimit(
   request: Request,
   category: string,
   limit: number,
   seconds = 60,
 ) {
-  // The supplied reverse proxy replaces this header; never expose Node directly to the internet.
-  const ip = request.headers.get("x-real-ip") || "local";
+  const ip = clientIp(request);
   await rateLimit(hash(`${category}:${ip}`), limit, seconds);
 }
 export function requireHost(ok: boolean) {

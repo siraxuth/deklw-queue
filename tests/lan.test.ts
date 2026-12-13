@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { requestId } from "../src/lib/client";
 import { initialState, publicRoom } from "../src/lib/domain";
-import { originGuard } from "../src/lib/server/auth";
+import { originGuard, clientIp } from "../src/lib/server/auth";
 
 test("HTTP Wi-Fi clients generate valid unique UUIDs without crypto.randomUUID", () => {
   const insecureContextCrypto = {
@@ -77,5 +77,41 @@ test("only configured origins can mutate rooms: LAN and localhost aliases work",
     else process.env.APP_URL = previous.url;
     if (previous.aliases === undefined) delete process.env.APP_ALLOWED_ORIGINS;
     else process.env.APP_ALLOWED_ORIGINS = previous.aliases;
+  }
+});
+
+test("isolated tunnel mode uses Cloudflare client IP and ignores spoofed x-real-ip", () => {
+  const previous = process.env.TRUST_CLOUDFLARE_PROXY;
+  const request = new Request("https://queue.example/api/rooms", {
+    headers: { "cf-connecting-ip": "203.0.113.8", "x-real-ip": "198.51.100.2" },
+  });
+  try {
+    delete process.env.TRUST_CLOUDFLARE_PROXY;
+    assert.equal(clientIp(request), "198.51.100.2");
+    process.env.TRUST_CLOUDFLARE_PROXY = "true";
+    assert.equal(clientIp(request), "203.0.113.8");
+    assert.equal(
+      clientIp(
+        new Request(request, { headers: { "x-real-ip": "198.51.100.3" } }),
+      ),
+      "local",
+    );
+    assert.equal(
+      clientIp(
+        new Request(request, { headers: { "cf-connecting-ip": "not-an-ip" } }),
+      ),
+      "local",
+    );
+    assert.equal(
+      clientIp(
+        new Request(request, {
+          headers: { "cf-connecting-ip": "2001:db8::1" },
+        }),
+      ),
+      "2001:db8::1",
+    );
+  } finally {
+    if (previous === undefined) delete process.env.TRUST_CLOUDFLARE_PROXY;
+    else process.env.TRUST_CLOUDFLARE_PROXY = previous;
   }
 });

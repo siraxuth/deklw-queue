@@ -39,6 +39,7 @@
 - Cover queue concurrency, idempotency, permissions, blacklist, recovery, expiry and unavailable external services at meaningful integration boundaries.
 - Run optional PostgreSQL integration checks when TEST_DATABASE_URL is provided. Never run destructive checks on production data.
 - Verify desktop/mobile browser flows when a browser is available. Report unverified browsers and YouTube/network limitations honestly.
+- Komodo deployments use compose.yaml with db/web/tunnel and build from source directly; no CI or image registry is required. Keep env files out of images/Git, bootstrap a non-superuser app role, migrate before serving, and run expiry cleanup automatically. Do not publish web/DB ports when trusting Cloudflare headers.
 - Do not push or deploy without user authorization. Keep tested local commits reviewable. Do not commit secrets, .env, node_modules, databases or generated build artifacts.
 
 <!-- BEGIN:nextjs-agent-rules -->

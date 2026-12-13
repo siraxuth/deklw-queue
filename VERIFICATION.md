@@ -1,4 +1,17 @@
-# ความยาวไม่จำกัด ผลค้นหาตามกฎ และเริ่มคิวต่อจาก Lofi (ล่าสุด)
+# Komodo Compose: db / web / tunnel (ล่าสุด)
+
+- เพิ่ม Dockerfile แบบ multi-stage, compose.yaml 3 services, env template, ตัวสร้าง env ส่วนตัว และคู่มือ deploy โดยไม่ใช้ CI/registry
+- สร้าง `.env.komodo` จริงแบบ 0600 พร้อมรหัส admin/app/session แบบสุ่ม และ YouTube key จากไฟล์ local; ไม่พิมพ์ค่าและไม่ใส่ใน Git/archive เหลือ Tunnel token ให้เจ้าของบัญชีเติม
+- Docker Compose config ผ่านด้วย token placeholder สำหรับ validation เท่านั้น: ยืนยัน 3 services, ไม่มี published web/DB ports, DB app role แยกจาก admin, volume mount และปฏิเสธรหัสว่าง; bash -n ของ init script ผ่าน
+- `npm run check` ผ่าน: rules/typecheck/lint/tests/build; 33 กรณี ผ่าน 32 ข้าม HTTP integration 1
+- Runtime smoke ใช้ไฟล์ standalone ที่จัดรูปแบบเหมือน Docker image และ PostgreSQL จริงในฐานข้อมูลชั่วคราวของการทดสอบ ทดสอบ SQL role bootstrap จาก init script แล้วตรวจ rolsuper/rolcreatedb/rolcreaterole เป็น false
+- ตรวจรหัส DB ที่มีอักขระพิเศษรวม `%`, quote, @ และช่องว่าง เชื่อมต่อจริงได้ สร้าง schema บน DB ว่างได้ และเริ่มครั้งที่สองยังสำเร็จ
+- Runtime restart ยังได้ห้อง/สิทธิ์ host เดิมเมื่อใช้ SESSION_SECRET เดิม, canonical QR เป็น HTTPS, ล้างห้องหมดอายุและ FK cache cascade, icon/CSS static และ SSE ตอบสำเร็จ ล้าง DB/role ที่สร้างทดสอบแล้ว
+- ทดสอบ trusted Cloudflare IP mode: ใช้ CF-Connecting-IP, ไม่ใช้ x-real-ip ที่ส่งแทรก, รองรับ IPv4/IPv6 และกรณี header หาย/ผิดรูปแบบ
+- Docker CLI/Compose มีในเครื่อง แต่ Docker daemon socket ไม่มี จึงยังไม่ได้ build/run Docker image จริงหรือเปิด Cloudflare Tunnel/Komodo จริง ไม่มี Tunnel token และไม่ได้แก้ DNS หรือ deploy ออกสาธารณะ
+- ไฟล์ runtime หลังปรับ HOSTNAME สำหรับ isolated smoke ผ่าน node --check และ smoke จริง ค่าใน Compose ยังคง bind 0.0.0.0 ภายใน container โดยไม่ publish port
+
+# ความยาวไม่จำกัด ผลค้นหาตามกฎ และเริ่มคิวต่อจาก Lofi
 
 - โฮสต์เปิด/ปิดสวิตช์จำกัดความยาวได้ ค่า `maxMinutes=0` หมายถึงไม่จำกัด VOD โดยยังคัดกรองไลฟ์ คำต้องห้าม และ blacklist ตามเดิม เปิดกลับมากำหนด 1–60 นาทีได้
 - ค้นหาใน short/medium/long ตามช่วงที่กฎห้องรับ แล้วตรวจวินาทีจริงอีกครั้ง คัดผลผ่านกฎไว้ก่อน แสดงผลไม่ผ่านเป็นกลุ่มล่างพร้อมเหตุผล หมวดไทยเริ่มด้วยเพลงเดี่ยว/official MV และลดชุดรวมเพลงยาว

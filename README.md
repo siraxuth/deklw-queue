@@ -90,6 +90,17 @@ YOUTUBE_SEARCH_DAILY_BUDGET=90
 - รหัสกู้แยกจากรหัสห้อง เข้าหน้า `/recover` หรือปุ่มกุญแจในหน้าโฮสต์ ใช้กู้โดยไม่ต้องมีบัญชี และหมุน host token เพื่อยกเลิกสิทธิ์เครื่องเก่า รหัสกู้เดิมยังใช้ได้จนห้องหมดอายุ เก็บอย่างปลอดภัย
 - ห้องอยู่ได้ตราบใดที่โฮสต์กลับมาใช้งานภายใน 7 วัน ผู้ฟังไม่ต่ออายุให้ห้อง ครบเวลาแล้วเข้าถึงไม่ได้ทันที และ cleanup ล้างข้อมูลภายใน 15 นาทีเมื่อเปิด timer
 
+## Deploy บน Komodo แบบไม่ใช้ CI
+
+ใช้ [compose.yaml](compose.yaml) กับ [Dockerfile](Dockerfile) เพื่อ build บน server และเปิด **db + web + Cloudflare Tunnel** ใน Stack เดียว มี migration/cleanup อัตโนมัติและ DB volume ถาวร ไม่ต้องใช้ GitHub Actions หรือ image registry
+
+1. อัปโหลด source ไว้ `/opt/dekgp-queue` หรือใช้ Git repo ใน Komodo
+2. วาง Environment จากไฟล์ส่วนตัว `.env.komodo` ที่สร้างให้ (หรือ `npm run deploy:env` ก่อน deploy ครั้งแรก)
+3. เติม `CLOUDFLARE_TUNNEL_TOKEN` และตั้ง hostname `queue.dekgp.com` → HTTP `web:3000` ใน Cloudflare
+4. Komodo Stack: run directory ที่มี compose.yaml, file paths `compose.yaml`, extra args `--build`, ปิด Auto pull/Auto update/Destroy before deploy แล้วกด Deploy
+
+ดู [คู่มือ Komodo แบบครบขั้นตอน](deploy/KOMODO.md) และ [.env.komodo.example](.env.komodo.example) เว็บใช้ DB role แยกจาก admin และไม่มี port เว็บ/DB เปิดออก host โดยตรง ตัวสร้าง env ไม่เขียนทับรหัสเดิม
+
 ## ติดตั้ง Linux production
 
 1. เตรียม DNS `queue.dekgp.com` ชี้ไปเซิร์ฟเวอร์ และ HTTPS certificate ใช้ Certbot/Let's Encrypt ได้

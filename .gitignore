@@ -42,3 +42,5 @@ next-env.d.ts
 
 # Public configuration template
 !.env.example
+
+!.env.komodo.example
