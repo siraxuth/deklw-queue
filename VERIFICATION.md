@@ -8,7 +8,7 @@
 - นำ workflow CI อัตโนมัติออกตามความต้องการ deploy โดยไม่ใช้ CI; checks ยังรันในเครื่อง และ Komodo clone public repo/build โดยตรง
 - Repo ที่ผู้ใช้ระบุ: https://github.com/siraxuth/deklw-queue, branch main
 
-# Komodo Compose: db / web / tunnel 
+# Komodo Compose: db / web / tunnel
 
 - เพิ่ม Dockerfile แบบ multi-stage, compose.yaml 3 services, env template, ตัวสร้าง env ส่วนตัว และคู่มือ deploy โดยไม่ใช้ CI/registry
 - สร้าง `.env.komodo` จริงแบบ 0600 พร้อมรหัส admin/app/session แบบสุ่ม และ YouTube key จากไฟล์ local; ไม่พิมพ์ค่าและไม่ใส่ใน Git/archive เหลือ Tunnel token ให้เจ้าของบัญชีเติม
