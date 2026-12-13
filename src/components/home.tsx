@@ -32,7 +32,6 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
   const initialized = useRef(false);
   const autoAllowed = useRef(true);
   const creating = useRef(false);
-  const [room, setRoom] = useState("");
   const [recovery, setRecovery] = useState("");
   const [setup, setSetup] = useState(false);
   async function openRoom() {
@@ -43,7 +42,6 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
       const v = await api<{ room: string; recovery?: string }>("/api/rooms", {
         action: "create",
       });
-      if (v.recovery) sessionStorage.setItem(`recovery:${v.room}`, v.recovery);
       if (autoAllowed.current) window.location.replace(`/${v.room}`);
     } catch (error) {
       toast.error((error as Error).message);
@@ -82,7 +80,6 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
     try {
       const v = await api<{ room: string }>("/api/rooms", {
         action: "recover",
-        room: room.trim().toLowerCase(),
         code: recovery.trim(),
       });
       window.location.assign(`/${v.room}`);
@@ -145,28 +142,20 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
                 <DialogHeader>
                   <DialogTitle>กลับมาเปิดเพลงต่อ</DialogTitle>
                   <DialogDescription>
-                    ใช้รหัสห้องและรหัสลับที่บันทึกไว้ คิวและกฎเดิมอยู่ครบหากห้องยังไม่หมดอายุ
+                    กรอกรหัสกู้ห้องเพียงอย่างเดียว คิวและกฎเดิมอยู่ครบภายใน 7
+                    วันที่โฮสต์ไม่ได้ใช้งาน
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={recover}>
                   <FieldGroup>
                     <Field>
-                      <FieldLabel htmlFor="recover-room">รหัสห้อง</FieldLabel>
-                      <Input
-                        id="recover-room"
-                        required
-                        value={room}
-                        onChange={(e) => setRoom(e.target.value)}
-                        autoComplete="off"
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="recover-code">
-                        รหัสกู้สิทธิ์โฮสต์
-                      </FieldLabel>
+                      <FieldLabel htmlFor="recover-code">รหัสกู้ห้อง</FieldLabel>
                       <Input
                         id="recover-code"
-                        type="password"
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="1234 5678 9012"
+                        maxLength={100}
                         required
                         value={recovery}
                         onChange={(e) => setRecovery(e.target.value)}
@@ -174,7 +163,7 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
                       />
                     </Field>
                     <Button type="submit" disabled={busy}>
-                      กู้ห้องและย้ายสิทธิ์มาเครื่องนี้
+                      กลับเข้าห้องเดิม
                     </Button>
                   </FieldGroup>
                 </form>

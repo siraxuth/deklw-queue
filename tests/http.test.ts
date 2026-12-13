@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
+import { createHash } from "node:crypto";
 import type { PublicRoom, Video } from "../src/lib/domain";
 
 const base = process.env.TEST_BASE_URL;
@@ -61,6 +62,27 @@ test(
       const path = `/api/rooms/${room}`;
       assert.equal((await call(path, hostCookies)).value.host, true);
       assert.equal((await call(path, guestCookies)).value.host, false);
+      assert.match(created.value.recovery, /^\d{12}$/);
+      assert.equal(
+        (await call(`${path}/recovery`, guestCookies, {})).status,
+        403,
+      );
+      assert.equal(
+        (await call(`${path}/recovery`, hostCookies, {})).value.code,
+        created.value.recovery,
+      );
+      assert.equal(
+        (await call(`${path}/recovery`, hostCookies, {})).value.code,
+        created.value.recovery,
+      );
+      const publicText = JSON.stringify((await call(path, guestCookies)).value);
+      assert.equal(publicText.includes(created.value.recovery), false);
+      assert.equal(publicText.includes("recovery"), false);
+      assert.equal(
+        (await call("/api/rooms", new Map(), { action: "recover", code: "e5e4777f7b5f" }))
+          .status,
+        400,
+      );
       const discoveryPath = `${path}/music`;
       const discovery = await call(discoveryPath, guestCookies, {
         mode: "popular",
@@ -405,8 +427,7 @@ test(
       );
       const recovered = await call("/api/rooms", recoveredCookies, {
         action: "recover",
-        room,
-        code: created.value.recovery,
+        code: created.value.recovery.match(/.{1,4}/g).join(" "),
       });
       assert.equal(recovered.status, 200);
       assert.equal(
@@ -419,6 +440,30 @@ test(
         (await call(path, recoveredCookies)).value.entries.length,
         2,
       );
+      assert.equal(
+        (await call(`${path}/recovery`, recoveredCookies, {})).value.code,
+        created.value.recovery,
+      );
+      // Simulate a pre-upgrade room: reveal creates a stable numeric code,
+      // while the old saved secret still works without a room ID.
+      const legacy = "legacy-recovery-test-token-12345678";
+      await db.query(
+        "UPDATE queue_rooms SET recovery_hash=$2,recovery_code_hash=NULL,recovery_ciphertext=NULL WHERE id=$1",
+        [room, createHash("sha256").update(legacy).digest("hex")],
+      );
+      const upgraded = await call(`${path}/recovery`, recoveredCookies, {});
+      assert.match(upgraded.value.code, /^\d{12}$/);
+      assert.equal(
+        (await call(`${path}/recovery`, recoveredCookies, {})).value.code,
+        upgraded.value.code,
+      );
+      const legacyRecovered = await call("/api/rooms", recoveredCookies, {
+        action: "recover",
+        code: legacy,
+      });
+      assert.equal(legacyRecovered.status, 200);
+      assert.equal(legacyRecovered.value.room, room);
+      created.value.recovery = upgraded.value.code;
       const rules = (await call(path, recoveredCookies)).value.rules;
       assert.equal(
         (

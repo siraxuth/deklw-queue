@@ -70,6 +70,8 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   const [leaseLost, setLeaseLost] = useState(false);
   const leaseLostRef = useRef(false);
   const [recovery, setRecovery] = useState("");
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [banVideo, setBanVideo] = useState<Video | null>(null);
   const [allowance, setAllowance] = useState(0);
   const [takeover, setTakeover] = useState(false);
@@ -119,7 +121,6 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
     let stream: EventSource | undefined;
     const deviceId = requestId();
     setDevice(deviceId);
-    setRecovery(sessionStorage.getItem(`recovery:${id}`) || "");
     void refresh()
       .then(() => {
         if (!alive) return;
@@ -149,6 +150,21 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
       stream?.close();
     };
   }, [id, refresh]);
+  async function viewRecovery() {
+    setRecoveryBusy(true);
+    try {
+      const value = await api<{ code: string }>(
+        `/api/rooms/${id}/recovery`,
+        {},
+      );
+      setRecovery(value.code);
+      setRecoveryOpen(true);
+    } catch (error) {
+      toast.error((error as Error).message);
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
   const isHost = Boolean(room?.host);
   useEffect(() => {
     leaseLostRef.current = leaseLost;
@@ -688,6 +704,21 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 <AudioLines data-icon="inline-start" />
                 ห้อง {id}
               </Badge>
+              {isHost && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={recoveryBusy}
+                  onClick={() => void viewRecovery()}
+                >
+                  {recoveryBusy ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <KeyRound />
+                  )}
+                  รหัสกู้ห้อง
+                </Button>
+              )}
               <span className="text-sm text-muted-foreground">
                 {online ? "อัปเดตแบบสด" : "กำลังเชื่อมต่อใหม่…"}
               </span>
@@ -1096,28 +1127,28 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
         )}
       </main>
       <Dialog
-        open={Boolean(recovery)}
+        open={recoveryOpen}
         onOpenChange={(open) => {
-          if (!open) {
-            setRecovery("");
-            sessionStorage.removeItem(`recovery:${id}`);
-          }
+          setRecoveryOpen(open);
+          if (!open) setRecovery("");
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>เก็บกุญแจห้องนี้ไว้ก่อน</DialogTitle>
+            <DialogTitle>รหัสเดียว กลับเข้าห้องเดิม</DialogTitle>
             <DialogDescription>
-              ใช้กู้คิว กฎ และสิทธิ์โฮสต์เมื่อเปลี่ยนเครื่อง อย่าแชร์รหัสนี้กับผู้ขอเพลง
+              เข้าเมนูกู้ห้องเดิมแล้วกรอกรหัสนี้ได้เลย ไม่ต้องจำเลขห้อง อย่าแชร์ให้ผู้ขอเพลง
+              เพราะใช้ควบคุมห้องได้
             </DialogDescription>
           </DialogHeader>
           <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="recovery-secret">รหัสกู้สิทธิ์โฮสต์</FieldLabel>
+              <FieldLabel htmlFor="recovery-secret">รหัสกู้ห้อง</FieldLabel>
               <Input
                 id="recovery-secret"
                 readOnly
-                value={recovery}
+                className="text-center text-2xl font-semibold tabular-nums"
+                value={recovery.match(/.{1,4}/g)?.join(" ") || ""}
                 autoComplete="off"
               />
             </Field>
@@ -1125,7 +1156,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
               onClick={() =>
                 download(
                   `DEKLW-room-${id}.txt`,
-                  `DEKLW Queue\nRoom: ${id}\nHost recovery code: ${recovery}\nURL: ${window.location.origin}\nKeep this code private. Room expires after 7 days of host inactivity.`,
+                  `DEKLW Queue\nรหัสกู้ห้อง: ${recovery}\nกรอกรหัสนี้เพียงอย่างเดียวที่ ${window.location.origin}/recover\nเก็บรหัสเป็นความลับ ห้องหมดอายุหลังโฮสต์ไม่ใช้งาน 7 วัน`,
                 )
               }
             >
@@ -1134,7 +1165,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
             </Button>
             <Button variant="outline" onClick={() => void copy(recovery)}>
               <KeyRound data-icon="inline-start" />
-              คัดลอกรหัสลับ
+              คัดลอกรหัสกู้ห้อง
             </Button>
           </FieldGroup>
         </DialogContent>

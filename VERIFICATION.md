@@ -1,3 +1,11 @@
+# กู้ห้องด้วยรหัสเดียว
+
+- หน้ากู้ห้องเหลือช่องรหัสเดียว รองรับตัวเลข 12 หลักแบบเว้นวรรค/ขีด และรหัสเก่าโดยไม่ต้องกรอก room ID
+- ปุ่ม “รหัสกู้ห้อง” ข้างเลขห้องสำหรับโฮสต์ เปิดดู/คัดลอก/ดาวน์โหลดรหัสเดิมได้หลังโหลดหน้าใหม่ ปุ่มยังเข้าถึงได้บนมือถือ
+- ห้องเก่าสร้างรหัสตัวเลขเมื่อโฮสต์กดดูครั้งแรก โดยเก็บรหัสลับเก่าให้ใช้ต่อได้ ข้อมูลกู้ใหม่เก็บด้วย AES-256-GCM และ keyed digest จาก SESSION_SECRET ไม่มีใน public room snapshots
+- `npm run check` ผ่าน rules/typecheck/lint/production build และ 34 tests: ผ่าน 33 ข้าม HTTP 1; รัน HTTP integration แยกบนเซิร์ฟเวอร์ทดสอบสำเร็จ ครอบคลุม owner-only reveal, รหัสเดิมเมื่อเปิดซ้ำ, one-code recovery, ยกเลิกสิทธิ์เครื่องเก่า, migration ห้องเก่าและ legacy recovery, expiry และ public snapshot ไม่รั่วรหัส
+- ไม่ได้ยืนยัน layout ผ่านเบราว์เซอร์ในรอบนี้; ตรวจ source และ HTTP integration แล้ว Localhost ยังคงเปิดไว้สำหรับทดสอบ
+
 # เปลี่ยนแบรนด์เป็น DEKLW และเตรียม public repository (ล่าสุด)
 
 - เปลี่ยน UI/header/footer/metadata, ชื่อ package+lockfile, ไฟล์กู้ห้อง, Compose project/image, systemd paths และเอกสารเป็น DEKLW / deklw-queue

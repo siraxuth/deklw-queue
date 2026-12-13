@@ -6,6 +6,10 @@ CREATE TABLE IF NOT EXISTS queue_rooms (
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL DEFAULT now()+interval '7 days'
 );
+ALTER TABLE queue_rooms ADD COLUMN IF NOT EXISTS recovery_code_hash text;
+ALTER TABLE queue_rooms ADD COLUMN IF NOT EXISTS recovery_ciphertext text;
+CREATE UNIQUE INDEX IF NOT EXISTS queue_rooms_recovery_code ON queue_rooms(recovery_code_hash);
+CREATE INDEX IF NOT EXISTS queue_rooms_legacy_recovery ON queue_rooms(recovery_hash);
 CREATE INDEX IF NOT EXISTS queue_rooms_expiry ON queue_rooms(expires_at);
 CREATE TABLE IF NOT EXISTS queue_video_cache (
   room_id text NOT NULL REFERENCES queue_rooms(id) ON DELETE CASCADE,

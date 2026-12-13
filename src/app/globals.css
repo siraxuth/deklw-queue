@@ -351,7 +351,7 @@ textarea {
   .host-heading > div:first-child {
     gap: 8px;
   }
-  .host-room-meta {
+  .host-room-meta > [data-slot="badge"] {
     display: none;
   }
   .host-heading > [data-slot="badge"] {

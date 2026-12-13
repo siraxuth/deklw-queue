@@ -21,6 +21,8 @@ export type RoomRow = {
   state: RoomState;
   host_hash: string;
   recovery_hash: string;
+  recovery_code_hash?: string | null;
+  recovery_ciphertext?: string | null;
   expires_at: Date;
 };
 const reads = new Map<string, Promise<RoomRow>>();
