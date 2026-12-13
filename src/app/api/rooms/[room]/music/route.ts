@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AppError, assertVideo } from "@/lib/domain";
+import { rankMusic } from "@/lib/discovery";
 import {
   apiError,
   guest,
@@ -27,21 +27,18 @@ export async function POST(
     await rateLimit(`discovery:${requester}`, 12, 60);
     if (!process.env.YOUTUBE_API_KEY)
       return Response.json({ configured: false, items: [] });
-    const { videos, ...details } = await discover(input);
-    const items = videos.map((video) => {
-      let blocked: string | undefined;
-      try {
-        assertVideo(video, row.state.rules);
-        if (row.state.bans[video.id]?.remaining === 0)
-          throw new AppError("เพลงนี้ถูก blacklist");
-      } catch (error) {
-        if (!(error instanceof AppError)) throw error;
-        blocked = error.message;
-      }
-      return { video, blocked };
-    });
+    const { videos, ...details } = await discover(
+      input,
+      row.state.rules.maxMinutes,
+    );
+    const items = rankMusic(videos, row.state.rules, row.state.bans);
     return Response.json(
-      { configured: true, items, ...details },
+      {
+        configured: true,
+        items,
+        maxMinutes: row.state.rules.maxMinutes,
+        ...details,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

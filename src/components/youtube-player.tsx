@@ -102,9 +102,11 @@ export function YouTubePlayer(props: Props) {
               const currentKey = loadedKey.current;
               if (!currentKey || currentKey !== p.room.current?.key) return;
               const actualVideo = event.target.getVideoData().video_id;
-              if (actualVideo && actualVideo !== p.room.current.video.id)
-                return;
-              if (event.data === 0)
+              if (actualVideo !== p.room.current.video.id) return;
+              // Switching videos can emit pause/ended for the previous load. Only acknowledge
+              // terminal states after this exact queue entry has actually started playing.
+              const hasStarted = startedPlayback.current?.key === currentKey;
+              if (event.data === 0 && hasStarted)
                 void p.send(
                   { action: "ended", device: p.device, currentKey },
                   true,
@@ -126,16 +128,18 @@ export function YouTubePlayer(props: Props) {
                   void p.send(
                     {
                       action: "pause",
+                      currentKey,
                       paused: false,
                       position: event.target.getCurrentTime(),
                     },
                     true,
                   );
               }
-              if (event.data === 2 && !p.room.paused)
+              if (event.data === 2 && hasStarted && !p.room.paused)
                 void p.send(
                   {
                     action: "pause",
+                    currentKey,
                     paused: true,
                     position: event.target.getCurrentTime(),
                   },
@@ -182,7 +186,10 @@ export function YouTubePlayer(props: Props) {
     if (loadedKey.current !== room.current.key) {
       loadedKey.current = room.current.key;
       appliedSeek.current = room.seekVersion;
-      appliedPause.current = null;
+      appliedPause.current = room.paused;
+      startedPlayback.current = null;
+      setPosition(room.position);
+      setBlocked(false);
       const options =
         room.current.video.live || room.current.video.durationPending
           ? { videoId: room.current.video.id }
@@ -227,7 +234,8 @@ export function YouTubePlayer(props: Props) {
           Number.isFinite(duration) &&
           duration > 0 &&
           (p.room.current.video.durationPending ||
-            duration > p.room.rules.maxMinutes * 60)
+            (p.room.rules.maxMinutes > 0 &&
+              duration > p.room.rules.maxMinutes * 60))
         ) {
           reportingDuration.current = true;
           void p
@@ -382,6 +390,7 @@ export function YouTubePlayer(props: Props) {
                   else player.current?.pauseVideo();
                   void send({
                     action: "pause",
+                    currentKey: current.key,
                     paused: !room.paused,
                     position,
                   });

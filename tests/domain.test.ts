@@ -99,10 +99,13 @@ test("approval defers playback and fallback is interrupted as soon as a song is 
   assert.equal(s.entries[0].status, "pending");
   assert.equal(s.current?.video.id, "123456789ab");
   s.rules.approval = false;
+  s.paused = true;
   enqueue(s, song("123456789ac"), "b", "second", start);
   assert.equal(s.current?.key, "second");
+  assert.equal(s.paused, false);
   finish(s, "second");
   assert.equal(s.current?.video.id, "123456789ab");
+  assert.equal(s.paused, false);
 });
 test("blacklist grace decrements only once on actual start, not selection or seek/reload", () => {
   const s = initialState();
@@ -224,4 +227,34 @@ test("keyless fallback broadcasts keep the live edge instead of persisting an el
   assert.equal(s.current?.video.seconds, 0);
   assert.equal(s.current?.video.durationPending, true);
   assert.equal(s.position, 0);
+});
+
+test("unlimited rooms accept long VODs but preserve live and word moderation", () => {
+  const s = initialState();
+  s.rules.maxMinutes = 0;
+  const long = { ...song(), seconds: 7200 };
+  enqueue(s, long, "a", "long", start);
+  assert.equal(s.current?.video.seconds, 7200);
+  assert.throws(
+    () =>
+      enqueue(s, { ...song("123456789ab"), live: true }, "b", "live", start),
+    /ไลฟ์/,
+  );
+  assert.throws(
+    () =>
+      enqueue(
+        s,
+        { ...song("123456789ab"), title: "18+ forbidden" },
+        "b",
+        "blocked",
+        start,
+      ),
+    /คำต้องห้าม/,
+  );
+  s.rules.maxMinutes = 10;
+  assert.throws(
+    () =>
+      enqueue(s, { ...song("123456789ab"), seconds: 601 }, "b", "over", start),
+    /10/,
+  );
 });

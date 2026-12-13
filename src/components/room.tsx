@@ -73,6 +73,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   const [banVideo, setBanVideo] = useState<Video | null>(null);
   const [allowance, setAllowance] = useState(0);
   const [takeover, setTakeover] = useState(false);
+  const [limitDuration, setLimitDuration] = useState(true);
   const position = useRef(0);
   const latestRoom = useRef(room);
   const mutation = useRef(false);
@@ -343,7 +344,11 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
         )}
         <Badge variant="secondary">{isHost ? "โฮสต์" : "ผู้ฟัง"}</Badge>
         {isHost && (
-          <Dialog>
+          <Dialog
+            onOpenChange={(open) => {
+              if (open) setLimitDuration(room.rules.maxMinutes > 0);
+            }}
+          >
             <DialogTrigger
               render={
                 <Button variant="outline" size="icon" aria-label="ตั้งค่าห้อง" />
@@ -393,7 +398,9 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                         action: "rules",
                         rules: {
                           name: f.get("name"),
-                          maxMinutes: Number(f.get("maxMinutes")),
+                          maxMinutes: limitDuration
+                            ? Number(f.get("maxMinutes"))
+                            : 0,
                           repeatMinutes: Number(f.get("repeatMinutes")),
                           submitSeconds: Number(f.get("submitSeconds")),
                           maxPending: Number(f.get("maxPending")),
@@ -418,6 +425,21 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                           required
                           maxLength={80}
                         />
+                      </Field>
+                      <Field>
+                        <FieldLabel htmlFor="limit-duration">
+                          จำกัดความยาวเพลง
+                        </FieldLabel>
+                        <Switch
+                          id="limit-duration"
+                          checked={limitDuration}
+                          onCheckedChange={setLimitDuration}
+                        />
+                        <FieldDescription>
+                          {limitDuration
+                            ? "เพลงต้องยาวไม่เกินจำนวนนาทีที่กำหนด"
+                            : "ไม่จำกัดความยาว รับวิดีโอยาวได้ตามปกติ (ผู้ขอเพลงยังเพิ่มไลฟ์ไม่ได้)"}
+                        </FieldDescription>
                       </Field>
                       <div className="grid grid-cols-2 gap-4">
                         {[
@@ -457,8 +479,13 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                               min={field.min}
                               max={field.max}
                               required
+                              disabled={
+                                field.name === "maxMinutes" && !limitDuration
+                              }
                               defaultValue={
-                                room.rules[field.name as "maxMinutes"]
+                                field.name === "maxMinutes"
+                                  ? room.rules.maxMinutes || 10
+                                  : room.rules[field.name as "maxMinutes"]
                               }
                             />
                           </Field>
@@ -726,7 +753,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
           >
             {join ? (
               <div className="flex flex-col gap-5">
-                <SongRequest room={id} />
+                <SongRequest room={id} rules={room.rules} bans={room.bans} />
                 <Card>
                   <CardHeader>
                     <CardTitle>กำลังเล่นในห้อง</CardTitle>
@@ -811,7 +838,9 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 </h2>
                 <div className="flex flex-wrap gap-2">
                   <Badge variant="outline">
-                    ไม่เกิน {room.rules.maxMinutes} นาที
+                    {room.rules.maxMinutes === 0
+                      ? "ไม่จำกัดความยาว"
+                      : `ไม่เกิน ${room.rules.maxMinutes} นาที`}
                   </Badge>
                   <Badge variant="outline">
                     เพลงซ้ำเว้น {room.rules.repeatMinutes} นาที

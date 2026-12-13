@@ -170,6 +170,17 @@ test(
       };
       assert.equal((await call(path, guestCookies, request)).status, 200);
       assert.equal((await call(path, guestCookies, request)).status, 200);
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "pause",
+            currentKey: "old-lofi",
+            paused: true,
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await call(path, hostCookies)).value.paused, false);
       const changed = await frame();
       assert.equal(changed.current?.key, requestId);
       assert.equal(changed.entries.length, 1);
@@ -408,6 +419,50 @@ test(
         (await call(path, recoveredCookies)).value.entries.length,
         2,
       );
+      const rules = (await call(path, recoveredCookies)).value.rules;
+      assert.equal(
+        (
+          await call(path, recoveredCookies, {
+            action: "rules",
+            rules: { ...rules, maxMinutes: 0 },
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await call(path, recoveredCookies)).value.rules.maxMinutes,
+        0,
+      );
+      const longVideo = { ...fixture("longvideo01"), seconds: 7200 };
+      await db.query(
+        "INSERT INTO queue_video_cache VALUES($1,$2,$3::jsonb,now()+interval '1 hour')",
+        [room, longVideo.id, JSON.stringify(longVideo)],
+      );
+      const longGuest = new Map<string, string>();
+      assert.equal(
+        (
+          await call(path, longGuest, {
+            action: "enqueue",
+            url: "https://youtu.be/longvideo01",
+            requestId: crypto.randomUUID(),
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await call(path, recoveredCookies)).value.current.video.seconds,
+        7200,
+      );
+      assert.equal(
+        (
+          await call(path, recoveredCookies, {
+            action: "rules",
+            rules: { ...rules, maxMinutes: 10 },
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await call(path, recoveredCookies)).value.current, null);
       await db.query(
         "UPDATE queue_rooms SET expires_at=now()-interval '1 second' WHERE id=$1",
         [room],

@@ -79,12 +79,13 @@ export const actionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("pause"),
+    currentKey: key.optional(),
     paused: z.boolean(),
     position: z.number().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   }),
   z.object({
     action: z.literal("seek"),
-    position: z.number().min(0).max(604800),
+    position: z.number().min(0).max(Number.MAX_SAFE_INTEGER),
   }),
   z.object({ action: z.literal("skip"), currentKey: key }),
 ]);
@@ -245,6 +246,7 @@ export async function act(
           finish(s, input.currentKey);
           break;
         case "pause":
+          if (input.currentKey && input.currentKey !== s.current?.key) break;
           s.paused = input.paused;
           if (
             input.position !== undefined &&

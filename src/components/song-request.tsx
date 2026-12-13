@@ -4,7 +4,12 @@ import { useRef, useState } from "react";
 import { Plus, Search, Loader2, Music2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, requestId as newRequestId } from "@/lib/client";
-import { type Video, formatTime } from "@/lib/domain";
+import {
+  type Video,
+  type Rules,
+  type RoomState,
+  formatTime,
+} from "@/lib/domain";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
@@ -24,7 +29,15 @@ import {
 } from "./ui/card";
 import { MusicBrowser } from "./music-browser";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
-export function SongRequest({ room }: { room: string }) {
+export function SongRequest({
+  room,
+  rules,
+  bans,
+}: {
+  room: string;
+  rules: Rules;
+  bans: RoomState["bans"];
+}) {
   const [tab, setTab] = useState("browse");
   const [url, setUrl] = useState("");
   const [video, setVideo] = useState<Video | null>(null);
@@ -84,6 +97,8 @@ export function SongRequest({ room }: { room: string }) {
           <TabsContent value="browse">
             <MusicBrowser
               room={room}
+              rules={rules}
+              bans={bans}
               onSelect={(selected) => {
                 setUrl(`https://www.youtube.com/watch?v=${selected.id}`);
                 setVideo(selected);

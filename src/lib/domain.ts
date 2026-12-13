@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const rulesSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  maxMinutes: z.number().int().min(1).max(60),
+  maxMinutes: z.number().int().min(0).max(60),
   repeatMinutes: z.number().int().min(1).max(1440),
   submitSeconds: z.number().int().min(10).max(3600),
   maxPending: z.number().int().min(1).max(20),
@@ -136,7 +136,11 @@ export function assertVideo(video: Video, rules: Rules, fallback = false) {
     (video.live || (video.seconds <= 0 && !video.durationPending))
   )
     throw new AppError("ผู้ขอเพลงเพิ่มไลฟ์หรือคลิปที่ไม่ทราบความยาวไม่ได้");
-  if (!fallback && video.seconds > rules.maxMinutes * 60)
+  if (
+    !fallback &&
+    rules.maxMinutes > 0 &&
+    video.seconds > rules.maxMinutes * 60
+  )
     throw new AppError(`ห้องนี้รับเพลงยาวไม่เกิน ${rules.maxMinutes} นาที`);
   const text = `${video.title} ${video.channel}`
     .normalize("NFKC")

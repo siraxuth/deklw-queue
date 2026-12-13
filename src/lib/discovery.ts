@@ -1,4 +1,10 @@
-import type { Video } from "./domain";
+import {
+  AppError,
+  assertVideo,
+  type Video,
+  type Rules,
+  type RoomState,
+} from "./domain";
 export const musicGenres = [
   { value: "all", label: "ทุกแนว", query: "" },
   { value: "thai", label: "เพลงไทย", query: "เพลงไทย" },
@@ -14,6 +20,29 @@ export type Discovery = {
   configured: boolean;
   items: { video: Video; blocked?: string }[];
   updatedAt?: string;
+  maxMinutes?: number;
+  notice?: string;
   region?: string;
   source?: "popular" | "search";
 };
+
+export function rankMusic(
+  videos: Video[],
+  rules: Rules,
+  bans: RoomState["bans"],
+): Discovery["items"] {
+  return videos
+    .map((video) => {
+      let blocked: string | undefined;
+      try {
+        assertVideo(video, rules);
+        if (bans[video.id]?.remaining === 0)
+          throw new AppError("เพลงนี้ถูก blacklist");
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        blocked = error.message;
+      }
+      return { video, blocked };
+    })
+    .sort((a, b) => Number(Boolean(a.blocked)) - Number(Boolean(b.blocked)));
+}

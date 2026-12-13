@@ -1,10 +1,15 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Flame, Music2, Search, Loader2, KeyRound, Plus } from "lucide-react";
 import { api } from "@/lib/client";
-import { formatTime, type Video } from "@/lib/domain";
-import { musicGenres, type Discovery } from "@/lib/discovery";
+import {
+  formatTime,
+  type Video,
+  type Rules,
+  type RoomState,
+} from "@/lib/domain";
+import { musicGenres, rankMusic, type Discovery } from "@/lib/discovery";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import {
@@ -30,9 +35,13 @@ import { Badge } from "./ui/badge";
 // Shared by host and guest request flows; selecting still requires enqueue confirmation.
 export function MusicBrowser({
   room,
+  rules,
+  bans,
   onSelect,
 }: {
   room: string;
+  rules: Rules;
+  bans: RoomState["bans"];
   onSelect: (video: Video) => void;
 }) {
   const [q, setQ] = useState("");
@@ -41,6 +50,13 @@ export function MusicBrowser({
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const sequence = useRef(0);
+  const items = data
+    ? rankMusic(
+        data.items.map((item) => item.video),
+        rules,
+        bans,
+      )
+    : [];
   useEffect(() => {
     let active = true;
     const current = ++sequence.current;
@@ -126,7 +142,7 @@ export function MusicBrowser({
               </SelectContent>
             </Select>
             <FieldDescription>
-              ใช้แนวเพลงเป็นคำค้นหา ผลลัพธ์อาจมีหลายแนวปะปนกัน
+              เลือกแนวแล้วกดค้นหา ระบบใช้แนวเป็นคำค้น ผลลัพธ์อาจมีหลายแนวปะปนกัน
             </FieldDescription>
           </Field>
         </FieldGroup>
@@ -212,7 +228,29 @@ export function MusicBrowser({
           <p className="text-sm text-muted-foreground">
             ข้อมูลจาก YouTube · เลือกเพลงแล้วตรวจสอบก่อนยืนยันเข้าคิว
           </p>
-          {!data.items.length && (
+          <p className="text-sm text-muted-foreground">
+            {rules.maxMinutes === 0
+              ? "ห้องนี้ไม่จำกัดความยาวเพลง"
+              : rules.maxMinutes
+                ? `แสดงเพลงที่ไม่เกิน ${rules.maxMinutes} นาทีและผ่านกฎห้องก่อน`
+                : "แสดงเพลงที่ผ่านกฎห้องก่อน"}
+          </p>
+          {data.notice && (
+            <Alert>
+              <AlertTitle>แสดงผลค้นหาบางส่วน</AlertTitle>
+              <AlertDescription>{data.notice}</AlertDescription>
+            </Alert>
+          )}
+          {items.length > 0 && items.every((item) => item.blocked) && (
+            <Alert>
+              <AlertTitle>ยังไม่มีเพลงที่ผ่านกฎห้อง</AlertTitle>
+              <AlertDescription>
+                ลองค้นหาชื่อเพลงหรือศิลปินโดยตรง หรือเปลี่ยนแนวเพลง
+                รายการด้านล่างมีเหตุผลที่เลือกไม่ได้
+              </AlertDescription>
+            </Alert>
+          )}
+          {!items.length && (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -229,40 +267,52 @@ export function MusicBrowser({
             aria-label="เพลงจาก YouTube"
             className="flex max-h-128 flex-col gap-4 overflow-y-auto"
           >
-            {data.items.map(({ video, blocked }) => (
-              <li key={video.id} className="flex items-start gap-3">
-                <Image
-                  src={video.thumbnail}
-                  alt=""
-                  unoptimized
-                  width={96}
-                  height={54}
-                  className="mt-1 shrink-0 rounded-lg"
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="line-clamp-2 text-sm font-medium">
-                    {video.title}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {video.channel} ·{" "}
-                    {video.live ? "ไลฟ์" : formatTime(video.seconds)}
-                  </p>
-                  {blocked ? (
-                    <p className="text-sm text-muted-foreground">{blocked}</p>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="mt-1 w-fit"
-                      onClick={() => onSelect(video)}
-                      aria-label={`เลือกเพลง ${video.title}`}
-                    >
-                      <Plus data-icon="inline-start" />
-                      เลือกเพลง
-                    </Button>
-                  )}
-                </div>
-              </li>
+            {items.map(({ video, blocked }, index) => (
+              <Fragment key={video.id}>
+                {(index === 0 ||
+                  Boolean(blocked) !== Boolean(items[index - 1].blocked)) && (
+                  <li role="presentation">
+                    <h3 className="text-sm font-semibold">
+                      {blocked
+                        ? "ไม่ผ่านกฎห้อง · ดูเหตุผลใต้ชื่อเพลง"
+                        : "เพลงที่เพิ่มเข้าคิวได้"}
+                    </h3>
+                  </li>
+                )}
+                <li className="flex items-start gap-3">
+                  <Image
+                    src={video.thumbnail}
+                    alt=""
+                    unoptimized
+                    width={96}
+                    height={54}
+                    className="mt-1 shrink-0 rounded-lg"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="line-clamp-2 text-sm font-medium">
+                      {video.title}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {video.channel} ·{" "}
+                      {video.live ? "ไลฟ์" : formatTime(video.seconds)}
+                    </p>
+                    {blocked ? (
+                      <p className="text-sm text-muted-foreground">{blocked}</p>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-1 w-fit"
+                        onClick={() => onSelect(video)}
+                        aria-label={`เลือกเพลง ${video.title}`}
+                      >
+                        <Plus data-icon="inline-start" />
+                        เลือกเพลง
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              </Fragment>
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">

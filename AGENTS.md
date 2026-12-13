@@ -8,6 +8,8 @@
 - Never claim content filtering guarantees safe lyrics or imagery. Use Data API for search, popular music and metadata when configured; retain keyless oEmbed + IFrame link submission when no key is set. oEmbed does not provide ratings or duration; enforce duration at the authenticated player and disclose delayed checks. An optional Data API key enables stronger prechecks.
 - Anyone may create a room without a school code. Preserve per-room host secrets and recovery codes; public URLs never grant host rights.
 - Host control pages automatically claim a free playback lease; join pages never claim. Release only the matching device on page exit, and never force takeover automatically.
+- A room maxMinutes value of 0 means unlimited VOD duration; keep live/word/blacklist moderation. Search relevant YouTube duration bands and rank eligible results before blocked ones using the current room rules.
+- Queue transitions must load and start the next video in the existing IFrame. Ignore stale media events, and bind player pause notifications to the current queue key.
 - One playback device per room. Server controls FIFO order, permissions, counters, cooldowns and idempotency. Never trust guest-supplied video metadata. In keyless mode only the authenticated playback device holding the lease may report observed duration.
 - Blacklist remaining allowance counts actual first playback, once per entry. Immediate ban stops playback. Ordinary songs may repeat after the room cooldown.
 - Expire rooms after seven days of host inactivity. Guest actions never renew expiry. Delete all room data and cache via cascading cleanup. Never log room contents or secrets or put ephemeral tables into long-term backups.
