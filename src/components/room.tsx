@@ -69,6 +69,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [device, setDevice] = useState("");
   const [leaseLost, setLeaseLost] = useState(false);
+  const leaseLostRef = useRef(false);
   const [recovery, setRecovery] = useState("");
   const [banVideo, setBanVideo] = useState<Video | null>(null);
   const [allowance, setAllowance] = useState(0);
@@ -77,6 +78,11 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   const latestRoom = useRef(room);
   const mutation = useRef(false);
   useEffect(() => {
+    if (
+      !latestRoom.current ||
+      latestRoom.current.current?.key !== room?.current?.key
+    )
+      position.current = room?.position || 0;
     latestRoom.current = room;
   }, [room]);
   const refresh = useCallback(async () => {
@@ -144,13 +150,92 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
     };
   }, [id, refresh]);
   const isHost = Boolean(room?.host);
+  useEffect(() => {
+    leaseLostRef.current = leaseLost;
+  }, [leaseLost]);
+  useEffect(() => {
+    if (!isHost || join || !device) return;
+    let alive = true;
+    let acquiring = false;
+    let suspended = false;
+    function release() {
+      leaseLostRef.current = true;
+      if (alive) setLeaseLost(true);
+      const snapshot = latestRoom.current;
+      void fetch(`/api/rooms/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          action: "release",
+          device,
+          currentKey: snapshot?.current?.key,
+          position: snapshot?.current?.video.live
+            ? undefined
+            : position.current,
+        }),
+      }).catch(() => {});
+    }
+    async function acquire() {
+      if (
+        !alive ||
+        suspended ||
+        acquiring ||
+        document.visibilityState !== "visible"
+      )
+        return;
+      if (latestRoom.current?.playerDevice === device && !leaseLostRef.current)
+        return;
+      acquiring = true;
+      try {
+        await api(`/api/rooms/${id}`, {
+          action: "claim",
+          device,
+          takeover: false,
+        });
+        if (!alive || suspended) {
+          release();
+          return;
+        }
+        leaseLostRef.current = false;
+        setLeaseLost(false);
+        await refresh();
+      } catch {
+        // An active device keeps its lease. Network failures retry without stealing playback.
+      } finally {
+        acquiring = false;
+      }
+    }
+    function leave() {
+      suspended = true;
+      release();
+    }
+    function resume() {
+      suspended = false;
+      void acquire();
+    }
+    void acquire();
+    const retry = setInterval(() => {
+      void acquire();
+    }, 5000);
+    document.addEventListener("visibilitychange", acquire);
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", resume);
+    return () => {
+      alive = false;
+      clearInterval(retry);
+      document.removeEventListener("visibilitychange", acquire);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", resume);
+      release();
+    };
+  }, [isHost, join, device, id, refresh]);
   const enabled = Boolean(
     isHost && device && room?.playerDevice === device && !leaseLost,
   );
   useEffect(() => {
     if (!isHost) return;
     const heartbeat = setInterval(() => {
-      if (document.visibilityState !== "visible") return;
       const snapshot = latestRoom.current;
       if (snapshot?.playerDevice !== device || leaseLost) return;
       void send(
@@ -274,6 +359,24 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                   กฎทั้งหมดใช้เฉพาะห้องนี้ บันทึกแล้วมีผลกับคิวที่ยังไม่จบ
                 </DialogDescription>
               </DialogHeader>
+              {!join && room.playerDevice && room.playerDevice !== device && (
+                <Alert>
+                  <MonitorPlay />
+                  <AlertTitle>มีเครื่องอื่นกำลังเปิดเพลงในห้องนี้</AlertTitle>
+                  <AlertDescription>
+                    เครื่องแรกยังเป็นเครื่องเล่นหลัก เพื่อให้มีเสียงจากเครื่องเดียว
+                    <div className="mt-3">
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => setTakeover(true)}
+                      >
+                        ย้ายเครื่องเล่นมาที่นี่
+                      </Button>
+                    </div>
+                  </AlertDescription>
+                </Alert>
+              )}
               <Tabs defaultValue="rules">
                 <TabsList className="w-full">
                   <TabsTrigger value="rules">กฎ</TabsTrigger>
@@ -564,21 +667,14 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
             </Button>
           )}
           {isHost && !join && (
-            <Button
-              disabled={busy || enabled}
-              onClick={() => {
-                if (room.playerDevice && room.playerDevice !== device)
-                  setTakeover(true);
-                else void claim(false);
-              }}
-            >
+            <Badge variant="secondary">
               <MonitorPlay data-icon="inline-start" />
               {enabled
-                ? "เครื่องนี้กำลังเป็นเครื่องเล่นหลัก"
-                : leaseLost
-                  ? "เชื่อมต่อเครื่องเล่นใหม่"
-                  : "ใช้เครื่องนี้เปิดเพลง"}
-            </Button>
+                ? "เครื่องเล่นของห้อง"
+                : room.playerDevice && room.playerDevice !== device
+                  ? "มีเครื่องอื่นกำลังเล่น"
+                  : "เชื่อมต่อเครื่องเล่นอัตโนมัติ"}
+            </Badge>
           )}
         </div>
         {(!online || error || leaseLost) && (
@@ -592,7 +688,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
             </AlertTitle>
             <AlertDescription>
               คิวที่บันทึกแล้วยังอยู่ กรุณาตรวจอินเทอร์เน็ต{" "}
-              {leaseLost && "แล้วกดเชื่อมต่อเครื่องเล่นใหม่"}
+              {leaseLost && "ระบบจะเชื่อมต่อเครื่องเล่นให้อัตโนมัติ"}
             </AlertDescription>
           </Alert>
         )}

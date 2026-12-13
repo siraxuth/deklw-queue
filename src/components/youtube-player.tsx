@@ -286,7 +286,7 @@ export function YouTubePlayer(props: Props) {
               </EmptyTitle>
               <EmptyDescription>
                 {current
-                  ? "กดเป็นเครื่องเล่นหลักเพื่อเปิด MV และเสียงที่เครื่องนี้"
+                  ? "เครื่องโฮสต์จะเชื่อมต่อเครื่องเล่นให้อัตโนมัติ เสียงและ MV เล่นที่เครื่องเดียว"
                   : "สแกน QR หรือวางลิงก์ YouTube เพื่อเติมเพลงแรกเข้าคิว"}
               </EmptyDescription>
             </EmptyHeader>

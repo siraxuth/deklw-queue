@@ -214,6 +214,79 @@ test(
         ).status,
         409,
       );
+      assert.equal(
+        (
+          await call(path, guestCookies, {
+            action: "release",
+            device: "test-device",
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "release",
+            device: "second-device",
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "release",
+            device: "test-device",
+            currentKey: requestId,
+            position: 12,
+          })
+        ).status,
+        200,
+      );
+      assert.equal((await call(path, hostCookies)).value.playerDevice, null);
+      assert.equal((await call(path, hostCookies)).value.position, 12);
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "claim",
+            device: "second-device",
+            takeover: false,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "release",
+            device: "test-device",
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (await call(path, hostCookies)).value.playerDevice,
+        "second-device",
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "release",
+            device: "second-device",
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "claim",
+            device: "test-device",
+            takeover: false,
+          })
+        ).status,
+        200,
+      );
       for (let i = 0; i < 2; i++)
         assert.equal(
           (

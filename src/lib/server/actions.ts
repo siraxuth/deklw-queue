@@ -47,6 +47,12 @@ export const actionSchema = z.discriminatedUnion("action", [
     takeover: z.boolean().default(false),
   }),
   z.object({
+    action: z.literal("release"),
+    device: key,
+    currentKey: key.optional(),
+    position: z.number().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  }),
+  z.object({
     action: z.literal("heartbeat"),
     device: key,
     currentKey: key.optional(),
@@ -185,6 +191,19 @@ export async function act(
           )
             throw new AppError("มีเครื่องเล่นหลักอยู่แล้ว กดยืนยันเพื่อย้ายมาเครื่องนี้", 409);
           s.lease = { device: input.device, until: now + 45000 };
+          s.controlVersion++;
+          break;
+        case "release":
+          if (s.lease?.device !== input.device)
+            throw new AppError("เครื่องนี้ไม่ได้เป็นเครื่องเล่นหลัก", 409);
+          if (
+            input.currentKey === s.current?.key &&
+            input.position !== undefined &&
+            s.current &&
+            !s.current.video.live
+          )
+            s.position = Math.min(input.position, s.current.video.seconds);
+          s.lease = null;
           s.controlVersion++;
           break;
         case "heartbeat":

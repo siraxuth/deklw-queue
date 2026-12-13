@@ -6,6 +6,7 @@
 - Keep all core flows free on the existing Linux server. No paid AI, subscriptions, card requirements, automatic billing or paid fallbacks.
 - Never claim content filtering guarantees safe lyrics or imagery. Use Data API for search, popular music and metadata when configured; retain keyless oEmbed + IFrame link submission when no key is set. oEmbed does not provide ratings or duration; enforce duration at the authenticated player and disclose delayed checks. An optional Data API key enables stronger prechecks.
 - Anyone may create a room without a school code. Preserve per-room host secrets and recovery codes; public URLs never grant host rights.
+- Host control pages automatically claim a free playback lease; join pages never claim. Release only the matching device on page exit, and never force takeover automatically.
 - One playback device per room. Server controls FIFO order, permissions, counters, cooldowns and idempotency. Never trust guest-supplied video metadata. In keyless mode only the authenticated playback device holding the lease may report observed duration.
 - Blacklist remaining allowance counts actual first playback, once per entry. Immediate ban stops playback. Ordinary songs may repeat after the room cooldown.
 - Expire rooms after seven days of host inactivity. Guest actions never renew expiry. Delete all room data and cache via cascading cleanup. Never log room contents or secrets or put ephemeral tables into long-term backups.
