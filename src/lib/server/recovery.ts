@@ -13,11 +13,11 @@ import type { RoomRow } from "./db";
 export function normalizeRecovery(value: string) {
   const raw = value.trim();
   const digits = raw.replace(/[\s-]/g, "");
-  if (/^\d{12}$/.test(digits))
+  if (/^(?:\d{6}|\d{12})$/.test(digits))
     return { kind: "numeric" as const, code: digits };
   if (/^[A-Za-z0-9_-]{20,100}$/.test(raw))
     return { kind: "legacy" as const, code: raw };
-  throw new AppError("กรอกรหัสกู้ห้อง 12 หลักให้ครบ");
+  throw new AppError("กรอกรหัสกู้ห้อง 6 หลักให้ครบ");
 }
 export function recoveryDigest(code: string) {
   return createHmac("sha256", secret())
@@ -30,7 +30,7 @@ function encryptionKey() {
     .digest();
 }
 export function makeRecovery() {
-  const code = String(randomInt(0, 1_000_000_000_000)).padStart(12, "0");
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
   const encrypted = Buffer.concat([
@@ -63,7 +63,8 @@ export function decryptRecovery(ciphertext: string) {
       decipher.update(Buffer.from(encrypted, "base64url")),
       decipher.final(),
     ]).toString("utf8");
-    if (!/^\d{12}$/.test(code)) throw new Error("Invalid recovery code");
+    if (!/^(?:\d{6}|\d{12})$/.test(code))
+      throw new Error("Invalid recovery code");
     return code;
   } catch {
     throw new AppError("อ่านรหัสกู้ห้องไม่ได้ กรุณาให้ผู้ดูแลตรวจ SESSION_SECRET เดิม", 503);
@@ -74,14 +75,14 @@ export async function ensureRecovery(row: RoomRow, client: PoolClient) {
     const code = decryptRecovery(row.recovery_ciphertext);
     if (!matches(recoveryDigest(code), row.recovery_code_hash))
       throw new AppError("ข้อมูลรหัสกู้ห้องไม่ตรงกัน", 503);
-    return code;
+    if (code.length === 6) return code;
   }
   for (let attempt = 0; attempt < 6; attempt++) {
     const value = makeRecovery();
     await client.query("SAVEPOINT recovery_code");
     try {
       await client.query(
-        "UPDATE queue_rooms SET recovery_code_hash=$2,recovery_ciphertext=$3 WHERE id=$1",
+        "UPDATE queue_rooms SET recovery_previous_code_hash=COALESCE(recovery_code_hash,recovery_previous_code_hash),recovery_code_hash=$2,recovery_ciphertext=$3 WHERE id=$1",
         [row.id, value.digest, value.ciphertext],
       );
       await client.query("RELEASE SAVEPOINT recovery_code");

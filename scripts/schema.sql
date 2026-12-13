@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS queue_rooms (
 );
 ALTER TABLE queue_rooms ADD COLUMN IF NOT EXISTS recovery_code_hash text;
 ALTER TABLE queue_rooms ADD COLUMN IF NOT EXISTS recovery_ciphertext text;
+ALTER TABLE queue_rooms ADD COLUMN IF NOT EXISTS recovery_previous_code_hash text;
+CREATE INDEX IF NOT EXISTS queue_rooms_previous_recovery ON queue_rooms(recovery_previous_code_hash);
 CREATE UNIQUE INDEX IF NOT EXISTS queue_rooms_recovery_code ON queue_rooms(recovery_code_hash);
 CREATE INDEX IF NOT EXISTS queue_rooms_legacy_recovery ON queue_rooms(recovery_hash);
 CREATE INDEX IF NOT EXISTS queue_rooms_expiry ON queue_rooms(expires_at);

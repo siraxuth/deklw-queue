@@ -154,7 +154,7 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
                         id="recover-code"
                         type="text"
                         inputMode="numeric"
-                        placeholder="1234 5678 9012"
+                        placeholder="123 456"
                         maxLength={100}
                         required
                         value={recovery}

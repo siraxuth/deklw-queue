@@ -1148,7 +1148,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 id="recovery-secret"
                 readOnly
                 className="text-center text-2xl font-semibold tabular-nums"
-                value={recovery.match(/.{1,4}/g)?.join(" ") || ""}
+                value={recovery.match(/.{1,3}/g)?.join(" ") || ""}
                 autoComplete="off"
               />
             </Field>

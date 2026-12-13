@@ -10,10 +10,14 @@ import {
 test("recovery codes support grouped input and authenticated encrypted storage", () => {
   process.env.SESSION_SECRET = "recovery-test-secret-at-least-32-characters";
   const value = makeRecovery();
-  assert.match(value.code, /^\d{12}$/);
+  assert.match(value.code, /^\d{6}$/);
   assert.equal(decryptRecovery(value.ciphertext), value.code);
   assert.equal(recoveryDigest(value.code), value.digest);
   assert.equal(value.ciphertext.includes(value.code), false);
+  assert.deepEqual(normalizeRecovery(" 012-345 "), {
+    kind: "numeric",
+    code: "012345",
+  });
   assert.deepEqual(normalizeRecovery(" 1234 5678-9012 "), {
     kind: "numeric",
     code: "123456789012",

@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
-import { createHash } from "node:crypto";
+import {
+  createHash,
+  createCipheriv,
+  createHmac,
+  randomBytes,
+} from "node:crypto";
 import type { PublicRoom, Video } from "../src/lib/domain";
 
 const base = process.env.TEST_BASE_URL;
@@ -10,6 +15,7 @@ test(
   { skip: !base || !process.env.TEST_DATABASE_URL },
   async () => {
     const db = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const testIp = `10.${[...randomBytes(3)].join(".")}`;
     const hostCookies = new Map<string, string>();
     const guestCookies = new Map<string, string>();
     const recoveredCookies = new Map<string, string>();
@@ -22,6 +28,7 @@ test(
       const response = await fetch(`${base}${path}`, {
         method: body ? "POST" : "GET",
         headers: {
+          "X-Real-IP": testIp,
           Cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; "),
           ...(body
             ? { "Content-Type": "application/json", Origin: origin }
@@ -62,7 +69,7 @@ test(
       const path = `/api/rooms/${room}`;
       assert.equal((await call(path, hostCookies)).value.host, true);
       assert.equal((await call(path, guestCookies)).value.host, false);
-      assert.match(created.value.recovery, /^\d{12}$/);
+      assert.match(created.value.recovery, /^\d{6}$/);
       assert.equal(
         (await call(`${path}/recovery`, guestCookies, {})).status,
         403,
@@ -79,8 +86,12 @@ test(
       assert.equal(publicText.includes(created.value.recovery), false);
       assert.equal(publicText.includes("recovery"), false);
       assert.equal(
-        (await call("/api/rooms", new Map(), { action: "recover", code: "e5e4777f7b5f" }))
-          .status,
+        (
+          await call("/api/rooms", new Map(), {
+            action: "recover",
+            code: "e5e4777f7b5f",
+          })
+        ).status,
         400,
       );
       const discoveryPath = `${path}/music`;
@@ -145,6 +156,7 @@ test(
       const eventsAbort = new AbortController();
       const events = await fetch(`${base}${path}/events`, {
         headers: {
+          "X-Real-IP": testIp,
           Cookie: [...guestCookies].map(([k, v]) => `${k}=${v}`).join("; "),
         },
         signal: eventsAbort.signal,
@@ -427,7 +439,7 @@ test(
       );
       const recovered = await call("/api/rooms", recoveredCookies, {
         action: "recover",
-        code: created.value.recovery.match(/.{1,4}/g).join(" "),
+        code: created.value.recovery.match(/.{1,3}/g).join(" "),
       });
       assert.equal(recovered.status, 200);
       assert.equal(
@@ -452,7 +464,7 @@ test(
         [room, createHash("sha256").update(legacy).digest("hex")],
       );
       const upgraded = await call(`${path}/recovery`, recoveredCookies, {});
-      assert.match(upgraded.value.code, /^\d{12}$/);
+      assert.match(upgraded.value.code, /^\d{6}$/);
       assert.equal(
         (await call(`${path}/recovery`, recoveredCookies, {})).value.code,
         upgraded.value.code,
@@ -464,6 +476,56 @@ test(
       assert.equal(legacyRecovered.status, 200);
       assert.equal(legacyRecovered.value.room, room);
       created.value.recovery = upgraded.value.code;
+      // Upgrade a saved 12-digit code while retaining it as a recovery alias.
+      const previousCode = "012345678901";
+      const recoveryKey = createHmac("sha256", process.env.SESSION_SECRET!)
+        .update("queue:recovery:encryption:v1")
+        .digest();
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", recoveryKey, iv);
+      const ciphertext = Buffer.concat([
+        cipher.update(previousCode),
+        cipher.final(),
+      ]);
+      const envelope = [
+        "v1",
+        iv.toString("base64url"),
+        cipher.getAuthTag().toString("base64url"),
+        ciphertext.toString("base64url"),
+      ].join(".");
+      const digest = createHmac("sha256", process.env.SESSION_SECRET!)
+        .update(`queue:recovery:lookup:v1:${previousCode}`)
+        .digest("hex");
+      await db.query(
+        "UPDATE queue_rooms SET recovery_code_hash=$2,recovery_ciphertext=$3,recovery_previous_code_hash=NULL WHERE id=$1",
+        [room, digest, envelope],
+      );
+      const shortCode = (await call(`${path}/recovery`, recoveredCookies, {}))
+        .value.code;
+      assert.match(shortCode, /^\d{6}$/);
+      assert.equal(
+        (await call(`${path}/recovery`, recoveredCookies, {})).value.code,
+        shortCode,
+      );
+      assert.equal(
+        (
+          await call("/api/rooms", recoveredCookies, {
+            action: "recover",
+            code: previousCode,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await call("/api/rooms", recoveredCookies, {
+            action: "recover",
+            code: shortCode,
+          })
+        ).status,
+        200,
+      );
+      created.value.recovery = shortCode;
       const rules = (await call(path, recoveredCookies)).value.rules;
       assert.equal(
         (

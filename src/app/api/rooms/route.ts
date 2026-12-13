@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       if (!room) {
         const result = await pool.query<{ id: string }>(
           input.kind === "numeric"
-            ? "SELECT id FROM queue_rooms WHERE recovery_code_hash=$1 AND expires_at>now() LIMIT 2"
+            ? "SELECT id FROM queue_rooms WHERE (recovery_code_hash=$1 OR recovery_previous_code_hash=$1) AND expires_at>now() LIMIT 2"
             : "SELECT id FROM queue_rooms WHERE recovery_hash=$1 AND expires_at>now() LIMIT 2",
           [digest],
         );
@@ -80,9 +80,9 @@ export async function POST(request: Request) {
         async (row, client) => {
           const expected =
             input.kind === "numeric"
-              ? row.recovery_code_hash
-              : row.recovery_hash;
-          if (!expected || !matches(digest, expected))
+              ? [row.recovery_code_hash, row.recovery_previous_code_hash]
+              : [row.recovery_hash];
+          if (!expected.some((value) => value && matches(digest, value)))
             throw new AppError("รหัสกู้ห้องไม่ถูกต้องหรือห้องหมดอายุแล้ว", 403);
           row.state.lease = null;
           row.state.controlVersion++;
