@@ -61,6 +61,7 @@ export type PublicRoom = Omit<
   expiresAt: string;
   host: boolean;
   playerDevice: string | null;
+  joinUrl: string;
   entries: Omit<Entry, "requester">[];
 };
 export const initialState = (): RoomState => ({
@@ -323,6 +324,7 @@ export function publicRoom(
   s: RoomState,
   host: boolean,
   expiresAt: string,
+  publicBase?: string,
 ): PublicRoom {
   const { receipts: _r, lastRequests: _l, lease, entries, ...rest } = s;
   void _r;
@@ -332,6 +334,9 @@ export function publicRoom(
     id,
     host,
     expiresAt,
+    joinUrl: publicBase
+      ? new URL(`/${id}/join`, publicBase).toString()
+      : `/${id}/join`,
     playerDevice: lease && lease.until > Date.now() ? lease.device : null,
     entries: entries
       .filter(

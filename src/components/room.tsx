@@ -59,7 +59,7 @@ import {
   CardContent,
   CardFooter,
 } from "./ui/card";
-import { api, download } from "@/lib/client";
+import { api, download, requestId } from "@/lib/client";
 import { formatTime, type PublicRoom, type Video } from "@/lib/domain";
 
 export function Room({ id, join = false }: { id: string; join?: boolean }) {
@@ -70,7 +70,6 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   const [device, setDevice] = useState("");
   const [leaseLost, setLeaseLost] = useState(false);
   const [recovery, setRecovery] = useState("");
-  const [joinUrl, setJoinUrl] = useState("");
   const [banVideo, setBanVideo] = useState<Video | null>(null);
   const [allowance, setAllowance] = useState(0);
   const [takeover, setTakeover] = useState(false);
@@ -112,9 +111,8 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   useEffect(() => {
     let alive = true;
     let stream: EventSource | undefined;
-    const deviceId = crypto.randomUUID();
+    const deviceId = requestId();
     setDevice(deviceId);
-    setJoinUrl(`${window.location.origin}/${id}/join`);
     setRecovery(sessionStorage.getItem(`recovery:${id}`) || "");
     void refresh()
       .then(() => {
@@ -220,6 +218,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
         </main>
       </>
     );
+  const joinUrl = room.joinUrl;
   const queue = room.entries.filter((e) =>
     ["queued", "pending"].includes(e.status),
   );
@@ -753,9 +752,22 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                   </div>
                 </CardContent>
                 <CardFooter>
-                  <p className="text-sm text-muted-foreground">
-                    QR นี้ใช้ขอเพลงเท่านั้น ไม่มีสิทธิ์โฮสต์
-                  </p>
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="mobile-join-url">
+                        ลิงก์สำหรับมือถือ
+                      </FieldLabel>
+                      <Input
+                        id="mobile-join-url"
+                        readOnly
+                        value={joinUrl}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                      <FieldDescription>
+                        QR นี้ใช้ขอเพลงเท่านั้น ไม่มีสิทธิ์โฮสต์
+                      </FieldDescription>
+                    </Field>
+                  </FieldGroup>
                 </CardFooter>
               </Card>
             )}

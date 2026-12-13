@@ -16,12 +16,13 @@ npm run setup
 แก้ `.env`:
 
 - `DATABASE_URL`: ฐานข้อมูล PostgreSQL สำหรับระบบนี้โดยเฉพาะ
-- `APP_URL`: URL จริง เช่น `https://queue.dekgp.com` ต้องตรงกับ origin ที่เปิดเว็บ
+- `APP_URL`: URL หลักที่ผู้อื่นเข้าถึงได้ เช่น `https://queue.dekgp.com` ใช้เป็นปลายทาง QR และอนุญาตคำขอจาก origin นี้
+- `APP_ALLOWED_ORIGINS`: origin เพิ่มเติมที่อนุญาต คั่นด้วย comma เช่น `http://localhost:3000,http://127.0.0.1:3000` ใช้เฉพาะเมื่อมีหลายทางเข้า เว้นว่างได้
 - `YOUTUBE_API_KEY`: **ไม่บังคับ เว้นว่างได้** ระบบใช้ YouTube oEmbed ดึงชื่อและช่อง พร้อม IFrame เล่นวิดีโอ หากต้องการตรวจเรต/ความยาวก่อนเข้าคิวมากขึ้น ค่อยเพิ่ม key ของ [YouTube Data API](https://developers.google.com/youtube/v3/getting-started) ภายหลัง
 - `SESSION_SECRET`: สร้างให้แล้วโดย setup ห้ามเปิดเผย
 - `YOUTUBE_DAILY_BUDGET`: เพดานการเรียกตรวจ metadata ต่อวัน ใช้เฉพาะเมื่อใส่ key ค่าเริ่มต้น 9,000 ปรับให้ต่ำกว่าโควตาของ Google project จริง รีเซ็ตตามเวลา Pacific
 - `YOUTUBE_REGION`: ประเทศที่เครื่องเล่นใช้งาน ค่าเริ่มต้น TH
-- `COOKIE_SECURE`: true เมื่อใช้ HTTPS สำหรับทดลอง localhost HTTP เท่านั้นให้ใช้ false
+- `COOKIE_SECURE`: true เมื่อใช้ HTTPS; สำหรับทดสอบ HTTP ภายใน localhost/LAN ให้ใช้ false
 
 สำหรับเครื่องพัฒนา เปลี่ยน `APP_URL=http://localhost:3000` และ `COOKIE_SECURE=false`
 
@@ -94,7 +95,7 @@ npm run check
 
 ## API โดยย่อ
 
-ทุก POST ต้องมี Origin ตรง APP_URL และ JSON body ไม่เกิน 16 KiB Cookie เป็น HttpOnly + SameSite=Lax และ Secure เมื่อ production
+ทุก POST ต้องมี Origin ตรง APP_URL หรือรายการ APP_ALLOWED_ORIGINS ที่ตั้งไว้อย่างชัดเจน และ JSON body ไม่เกิน 16 KiB Cookie เป็น HttpOnly + SameSite=Lax และ Secure เมื่อ production
 
 | Endpoint                     | หน้าที่                                                   |
 | ---------------------------- | ------------------------------------------------------ |
@@ -122,3 +123,11 @@ TEST_DATABASE_URL=postgresql://.../queue_test npm test
 เป้าหมาย 1,000 connections และ delivery p95 <=2 วินาทีต้องตรวจบน Linux server จริง ตัวเลขบนเครื่องพัฒนาไม่ใช่การรับรองกำลัง production Safari/iOS และ YouTube จริงต้องทดสอบบนอุปกรณ์จริง
 
 ดู `VERIFICATION.md` สำหรับผลตรวจของชุด source ที่ส่งมอบ และ `AGENTS.md` สำหรับกฎ CI, latest dependencies, Base UI และข้อห้าม letter spacing
+
+## ทดลองจากมือถือผ่าน Wi-Fi เดียวกัน
+
+ตั้ง APP_URL เป็น IP LAN ของคอม เช่น `http://192.168.1.50:3000`, QUEUE_BIND_HOST=0.0.0.0, COOKIE_SECURE=false และ APP_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000 จากนั้น restart แอป
+
+โฮสต์เปิด localhost ต่อได้ QR และลิงก์แชร์ใช้ APP_URL จากเซิร์ฟเวอร์เสมอ จึงพามือถือไปที่ `http://<IPคอม>:3000/<room>/join` โดยไม่มีสิทธิ์โฮสต์ ไม่ต้องเปิดพอร์ตที่ router เพื่อทดสอบภายใน LAN หาก IP คอมเปลี่ยนให้แก้ APP_URL แล้ว restart ส่วน production ใช้ HTTPS และตั้งค่าโดเมนจริง
+
+การสร้าง UUID ของผู้ขอเพลงใช้ getRandomValues เมื่อ randomUUID ไม่พร้อม เพื่อรองรับ HTTP ที่เป็น IP LAN ซึ่งไม่ได้เป็น secure context

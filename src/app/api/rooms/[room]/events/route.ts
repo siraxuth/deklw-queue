@@ -65,6 +65,7 @@ export async function GET(
             row.state,
             Boolean(hostToken && matches(hash(hostToken), row.host_hash)),
             row.expires_at.toISOString(),
+            process.env.APP_URL,
           );
           controller.enqueue(
             new TextEncoder().encode(

@@ -81,3 +81,16 @@ TypeScript ที่ resolver เลือกคือ 6.0.3 ซึ่งเป�
 - `/api/health` ไม่บังคับ API key หรือรหัสโรงเรียนอีกต่อไป พร้อมระบุโหมด keyless/data-api
 
 ข้อจำกัด: oEmbed ไม่มี age rating, region restriction และ duration จึงตรวจเรตล่วงหน้าไม่ได้ คลิปยาวอาจมีภาพ/เสียงชั่วครู่ก่อนตัวเล่นตรวจพบและข้าม หากยังตรวจความยาวไม่ได้ภายใน 15 วินาทีหลังเริ่มเล่นจะข้าม เพลงสำรองที่โฮสต์เลือกใช้ข้อยกเว้นความยาวและยังใช้ native YouTube controls ได้ ไม่มีการทดสอบกำลังโรงเรียนหรือ Safari/iPhone ใหม่ในรอบนี้
+
+
+## ผลตรวจเพิ่มเติม: LAN / Wi-Fi
+
+- QR และลิงก์สำหรับมือถือมาจาก APP_URL ฝั่งเซิร์ฟเวอร์ ทั้ง GET snapshot และ SSE หน้าโฮสต์บน localhost จึงแชร์ปลายทาง LAN ได้ถูกต้อง
+- APP_ALLOWED_ORIGINS รองรับ localhost/127.0.0.1 ที่ระบุไว้โดยไม่เปิด wildcard origin ส่วนค่าเริ่มต้น production ยังจำกัด APP_URL เดียว
+- เพิ่ม UUID fallback ที่ใช้ getRandomValues สำหรับ HTTP บน IP LAN ซึ่ง crypto.randomUUID อาจไม่มี ทดสอบ UUID v4 และความไม่ซ้ำแล้ว
+- `npm run check` ผ่าน: rules, types, lint, 23 tests ผ่าน และ HTTP integration 1 กรณีรันแยกผ่าน รวม 24 กรณี; production build ผ่าน
+- HTTP integration ยืนยันว่าโฮสต์ที่ใช้ localhost ได้ QR URL ตาม canonical LAN origin, guest ไม่ได้สิทธิ์โฮสต์, queue/SSE/blacklist/recovery ยังทำงาน
+- เปิดเซิร์ฟเวอร์รับ LAN และตรวจ health ทั้ง localhost กับ IP Wi-Fi สำเร็จ PostgreSQL ยังคง bind เฉพาะ loopback
+- ตรวจ browser หน้าโฮสต์ localhost หลัง refresh และหน้า guest ผ่าน IP LAN แสดงสิทธิ์ผู้ฟังได้ ดึง preview คลิป YouTube จริงและสร้าง request ID จนถึงขั้นยืนยันเพิ่มเพลงได้ ไม่มี console error ในช่วงที่ตรวจ โดยไม่เพิ่มเพลงทดสอบเข้าไปในห้องใช้งานจริง
+
+ยังไม่ได้ตรวจจากอุปกรณ์มือถือจริงหรือยืนยันกฎ firewall/AP isolation ของ router; ผลข้างต้นเป็นการเข้าผ่าน IP LAN จาก browser ของเครื่องนี้ หาก router แยก client ใน Wi-Fi ออกจากกันต้องอนุญาตการเชื่อมต่อระหว่างอุปกรณ์ก่อน

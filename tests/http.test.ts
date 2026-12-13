@@ -128,6 +128,10 @@ test(
       }
       const initial = await frame();
       assert.equal(initial.id, room);
+      assert.equal(
+        initial.joinUrl,
+        `${process.env.TEST_PUBLIC_URL || base}/${room}/join`,
+      );
       const requestId = crypto.randomUUID();
       const request = {
         action: "enqueue",

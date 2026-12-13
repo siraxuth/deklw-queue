@@ -60,7 +60,15 @@ export async function host(id: string, expected: string) {
 export function originGuard(request: Request) {
   const expected = process.env.APP_URL;
   if (!expected) throw new AppError("เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า APP_URL", 503);
-  if (request.headers.get("origin") !== new URL(expected).origin)
+  const origins = [
+    expected,
+    ...(process.env.APP_ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean),
+  ];
+  const allowed = new Set(origins.map((value) => new URL(value).origin));
+  if (!allowed.has(request.headers.get("origin") || ""))
     throw new AppError("ที่มาของคำขอไม่ถูกต้อง", 403);
 }
 export async function ipLimit(

@@ -28,6 +28,7 @@ export async function GET(_request: Request, context: Context) {
         row.state,
         await host(room, row.host_hash),
         row.expires_at.toISOString(),
+        process.env.APP_URL,
       ),
       { headers: { "Cache-Control": "no-store" } },
     );

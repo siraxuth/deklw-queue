@@ -3,7 +3,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import { Plus, Search, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/client";
+import { api, requestId as newRequestId } from "@/lib/client";
 import { type Video, formatTime } from "@/lib/domain";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -40,7 +40,7 @@ export function SongRequest({ room }: { room: string }) {
           url,
         });
         setVideo(result.video);
-        requestId.current = crypto.randomUUID();
+        requestId.current = newRequestId();
       } else {
         await api(`/api/rooms/${room}`, {
           action: "enqueue",
