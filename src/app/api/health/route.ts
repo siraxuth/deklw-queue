@@ -4,13 +4,13 @@ export async function GET() {
   try {
     await pool.query("SELECT 1 FROM queue_rooms LIMIT 1");
     const configured = Boolean(
-      process.env.SESSION_SECRET &&
-      process.env.SCHOOL_CODE_HASH &&
-      process.env.APP_URL &&
-      process.env.YOUTUBE_API_KEY,
+      process.env.SESSION_SECRET && process.env.APP_URL,
     );
     return Response.json(
-      { status: configured ? "ready" : "configuration-required" },
+      {
+        status: configured ? "ready" : "configuration-required",
+        youtubeMode: process.env.YOUTUBE_API_KEY ? "data-api" : "keyless",
+      },
       { status: configured ? 200 : 503 },
     );
   } catch {

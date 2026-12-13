@@ -8,6 +8,7 @@ import {
   finish,
   initialState,
   markStarted,
+  observeDuration,
   publicRoom,
   videoId,
   type Video,
@@ -162,4 +163,52 @@ test("public snapshots never reveal requester identities, receipts or throttle d
   assert.ok(!snapshot.includes("private-user-id"));
   assert.ok(!snapshot.includes("receipts"));
   assert.ok(!snapshot.includes("lastRequests"));
+});
+
+test("keyless metadata queues without inventing duration, then host observations enforce the limit", () => {
+  const s = initialState();
+  const pending = { ...song(), seconds: 0, durationPending: true };
+  enqueue(s, pending, "a", "keyless-one", start);
+  assert.equal(s.current?.video.durationPending, true);
+  observeDuration(s, "wrong-key", 180, start);
+  assert.equal(s.current?.video.durationPending, true);
+  observeDuration(s, "keyless-one", 601, start);
+  assert.equal(s.current, null);
+  assert.equal(s.entries[0].status, "removed");
+  assert.match(s.entries[0].reason!, /10/);
+  assert.equal(s.entries[0].startedAt, undefined);
+});
+test("verified keyless playback updates duration and charges blacklist allowance once", () => {
+  const s = initialState();
+  s.bans.abcdefghijk = { title: "Good song", remaining: 1 };
+  enqueue(
+    s,
+    { ...song(), seconds: 0, durationPending: true },
+    "a",
+    "keyless-one",
+    start,
+  );
+  observeDuration(s, "keyless-one", 0, start);
+  assert.equal(s.bans.abcdefghijk.remaining, 1);
+  observeDuration(s, "keyless-one", 180, start);
+  observeDuration(s, "keyless-one", 180, start + 1);
+  assert.equal(s.current?.video.seconds, 180);
+  assert.equal(s.entries[0].video.durationPending, false);
+  assert.equal(s.bans.abcdefghijk.remaining, 0);
+});
+
+test("a growing keyless stream cannot bypass max duration after its initial observation", () => {
+  const s = initialState();
+  enqueue(
+    s,
+    { ...song(), seconds: 0, durationPending: true },
+    "a",
+    "live-like",
+    start,
+  );
+  observeDuration(s, "live-like", 60, start);
+  assert.equal(s.current?.key, "live-like");
+  observeDuration(s, "live-like", 601, start + 600000);
+  assert.equal(s.current, null);
+  assert.equal(s.entries[0].status, "removed");
 });

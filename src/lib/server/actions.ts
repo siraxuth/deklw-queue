@@ -6,6 +6,7 @@ import {
   enqueue,
   finish,
   markStarted,
+  observeDuration,
   rulesSchema,
   selectNext,
   videoId,
@@ -51,9 +52,25 @@ export const actionSchema = z.discriminatedUnion("action", [
     currentKey: key.optional(),
     position: z.number().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   }),
-  z.object({ action: z.literal("started"), device: key, currentKey: key }),
+  z.object({
+    action: z.literal("started"),
+    device: key,
+    currentKey: key,
+    duration: z.number().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+  }),
+  z.object({
+    action: z.literal("duration"),
+    device: key,
+    currentKey: key,
+    duration: z.number().positive().max(Number.MAX_SAFE_INTEGER),
+  }),
   z.object({ action: z.literal("ended"), device: key, currentKey: key }),
-  z.object({ action: z.literal("failed"), device: key, currentKey: key }),
+  z.object({
+    action: z.literal("failed"),
+    device: key,
+    currentKey: key,
+    reason: z.enum(["duration-unknown"]).optional(),
+  }),
   z.object({
     action: z.literal("pause"),
     paused: z.boolean(),
@@ -183,12 +200,27 @@ export async function act(
           break;
         case "started":
           player(s, input.device);
-          markStarted(s, input.currentKey, now);
+          if (input.duration !== undefined)
+            observeDuration(s, input.currentKey, input.duration, now);
+          if (!s.current?.video.durationPending)
+            markStarted(s, input.currentKey, now);
+          break;
+        case "duration":
+          player(s, input.device);
+          observeDuration(s, input.currentKey, input.duration, now);
           break;
         case "ended":
         case "failed":
           player(s, input.device);
           finish(s, input.currentKey, input.action === "failed");
+          if (
+            input.action === "failed" &&
+            input.reason === "duration-unknown"
+          ) {
+            const entry = s.entries.find((e) => e.id === input.currentKey);
+            if (entry && entry.status === "failed")
+              entry.reason = "ตรวจสอบความยาวไม่ได้ จึงข้ามตามกฎห้อง";
+          }
           break;
         case "skip":
           finish(s, input.currentKey);

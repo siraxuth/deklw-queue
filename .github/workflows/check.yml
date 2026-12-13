@@ -30,13 +30,11 @@ jobs:
           APP_URL: http://localhost:3000
           COOKIE_SECURE: "false"
           SESSION_SECRET: ci-session-secret-for-isolated-tests-only
-          TEST_SCHOOL_CODE: qa-school-code
           TEST_BASE_URL: http://localhost:3000
         run: |
-          export SCHOOL_CODE_HASH=$(node -e "process.stdout.write(require('node:crypto').createHash('sha256').update('qa-school-code').digest('hex'))")
           HOSTNAME=127.0.0.1 node .next/standalone/server.js > /tmp/dekgp-test-server.log 2>&1 &
           for attempt in $(seq 1 30); do
-            if curl -s http://localhost:3000/api/session > /dev/null; then break; fi
+            if curl -s http://localhost:3000/api/rooms > /dev/null; then break; fi
             sleep 1
           done
           node --import tsx --test tests/http.test.ts

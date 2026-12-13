@@ -26,6 +26,7 @@ export type Video = {
   seconds: number;
   live: boolean;
   thumbnail: string;
+  durationPending?: boolean;
 };
 export type Entry = {
   id: string;
@@ -129,7 +130,10 @@ export function durationSeconds(iso: string): number {
   );
 }
 export function assertVideo(video: Video, rules: Rules, fallback = false) {
-  if (!fallback && (video.live || video.seconds <= 0))
+  if (
+    !fallback &&
+    (video.live || (video.seconds <= 0 && !video.durationPending))
+  )
     throw new AppError("ผู้ขอเพลงเพิ่มไลฟ์หรือคลิปที่ไม่ทราบความยาวไม่ได้");
   if (!fallback && video.seconds > rules.maxMinutes * 60)
     throw new AppError(`ห้องนี้รับเพลงยาวไม่เกิน ${rules.maxMinutes} นาที`);
@@ -259,6 +263,35 @@ export function markStarted(s: RoomState, key: string, now: number) {
     ban.remaining--;
   }
   e.startedAt = now;
+}
+// Only the authenticated playback device may report this observation. Guests never supply metadata.
+export function observeDuration(
+  s: RoomState,
+  key: string,
+  seconds: number,
+  now: number,
+) {
+  if (s.current?.key !== key || !Number.isFinite(seconds) || seconds <= 0)
+    return;
+  const video = s.current.video;
+  const entry = s.entries.find((e) => e.id === s.current?.entryId);
+  const verified: Video = { ...video, seconds, durationPending: false };
+  try {
+    assertVideo(verified, s.rules, !entry);
+  } catch (error) {
+    if (entry) {
+      entry.status = "removed";
+      entry.reason = error instanceof Error ? error.message : "ไม่ผ่านกฎความยาว";
+    }
+    selectNext(s);
+    return;
+  }
+  if (!video.durationPending) return;
+  s.current.video = verified;
+  if (entry) {
+    entry.video = verified;
+    markStarted(s, key, now);
+  }
 }
 export function blacklist(s: RoomState, video: Video, remaining: number) {
   s.bans[video.id] = { title: video.title, remaining };

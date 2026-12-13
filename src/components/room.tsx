@@ -247,6 +247,17 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
   return (
     <>
       <Header>
+        {isHost && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="กู้ห้องเดิม"
+            render={<Link href="/recover" />}
+            nativeButton={false}
+          >
+            <KeyRound />
+          </Button>
+        )}
         <Badge variant="secondary">{isHost ? "โฮสต์" : "ผู้ฟัง"}</Badge>
         {isHost && (
           <Dialog>
@@ -689,8 +700,8 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 </Badge>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                ไม่รับคลิปจำกัดอายุหรือคลิปที่เปิดบนเว็บไม่ได้ โฮสต์ดูแลเพลงที่ไม่เหมาะสมและกำหนด
-                blacklist ได้
+                โหมดไม่มี key ตรวจเรตล่วงหน้าไม่ได้ และตรวจความยาวเมื่อเริ่มเล่นที่เครื่องโฮสต์
+                YouTube อาจปฏิเสธคลิปที่ฝังเว็บไม่ได้ โฮสต์ลบหรือ blacklist เพลงได้
               </p>
             </section>
           </section>
@@ -755,7 +766,10 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                   คิวเพลง <Badge variant="secondary">{queue.length}</Badge>
                 </h2>
                 <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                  <Clock3 className="size-4" />~{pendingMinutes} นาที
+                  <Clock3 className="size-4" />
+                  {queue.some((e) => e.video.durationPending)
+                    ? "รอตรวจความยาว"
+                    : `~${pendingMinutes} นาที`}
                 </span>
               </div>
               <Separator />
@@ -788,7 +802,9 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                               {entry.video.title}
                             </h3>
                             <p className="mt-1 text-sm text-muted-foreground">
-                              {formatTime(entry.video.seconds)}
+                              {entry.video.durationPending
+                                ? "รอตรวจความยาว"
+                                : formatTime(entry.video.seconds)}
                               {entry.status === "pending" && " · รออนุมัติ"}
                             </p>
                             {isHost && (

@@ -73,3 +73,43 @@ test("YouTube metadata boundary verifies duration, age, embedding, region, malfo
     delete process.env.YOUTUBE_API_KEY;
   }
 });
+
+test("keyless oEmbed retrieves real titles without Data API quotas or accepting injected HTML", async () => {
+  delete process.env.YOUTUBE_API_KEY;
+  let status = 200;
+  let body: unknown = {
+    title: "Example song",
+    author_name: "Artist",
+    provider_name: "YouTube",
+    type: "video",
+    html: "<script>ignored</script>",
+  };
+  const queries: string[] = [];
+  let target = "";
+  mock.method(pool, "query", async (sql: string) => {
+    queries.push(sql);
+    return { rows: [] };
+  });
+  mock.method(globalThis, "fetch", async (url: URL | RequestInfo) => {
+    target = String(url);
+    return Response.json(body, { status });
+  });
+  try {
+    const video = await youtube("abcdefghijk", "room");
+    assert.equal(video.title, "Example song");
+    assert.equal(video.seconds, 0);
+    assert.equal(video.durationPending, true);
+    assert.equal(new URL(target).hostname, "www.youtube.com");
+    assert.equal(new URL(target).pathname, "/oembed");
+    assert.ok(!target.includes("key="));
+    assert.ok(!queries.some((sql) => sql.includes("queue_api_budget")));
+    assert.ok(!("html" in video));
+    status = 403;
+    await assert.rejects(() => youtube("abcdefghijk", "room"), /ไม่เปิดเผย/);
+    status = 200;
+    body = { title: "incomplete" };
+    await assert.rejects(() => youtube("abcdefghijk", "room"), /ไม่สมบูรณ์/);
+  } finally {
+    mock.restoreAll();
+  }
+});

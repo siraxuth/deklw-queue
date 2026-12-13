@@ -5,7 +5,7 @@ import type { PublicRoom, Video } from "../src/lib/domain";
 
 const base = process.env.TEST_BASE_URL;
 test(
-  "HTTP integration: enrollment, host/guest separation, metadata failure, FIFO, SSE, lease, blacklist and recovery",
+  "HTTP integration: keyless room creation, host/guest separation, FIFO, SSE, lease, blacklist and recovery",
   { skip: !base || !process.env.TEST_DATABASE_URL },
   async () => {
     const db = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
@@ -38,22 +38,26 @@ test(
     let room: string | undefined;
     try {
       assert.equal(
-        (await call("/api/rooms", guestCookies, { action: "create" })).status,
-        403,
-      );
-      assert.equal(
         (
-          await call("/api/session", hostCookies, {
-            code: process.env.TEST_SCHOOL_CODE || "qa-school-code",
-          })
+          await call(
+            "/api/rooms",
+            hostCookies,
+            { action: "create" },
+            "https://evil.example",
+          )
         ).status,
-        200,
+        403,
       );
       const created = await call("/api/rooms", hostCookies, {
         action: "create",
       });
       assert.equal(created.status, 200);
       room = created.value.room;
+      assert.equal(
+        (await call("/api/rooms", hostCookies, { action: "create" })).value
+          .room,
+        room,
+      );
       const path = `/api/rooms/${room}`;
       assert.equal((await call(path, hostCookies)).value.host, true);
       assert.equal((await call(path, guestCookies)).value.host, false);
@@ -73,15 +77,6 @@ test(
         ).status,
         403,
       );
-      assert.equal(
-        (
-          await call(path, guestCookies, {
-            action: "preview",
-            url: "https://youtu.be/zzzzzzzzzzz",
-          })
-        ).status,
-        503,
-      ); // Test server has no API key.
       const fixture = (id: string): Video => ({
         id,
         title: `Integration fixture ${id}`,
@@ -225,6 +220,71 @@ test(
         ).status,
         400,
       );
+      const secondGuest = new Map<string, string>();
+      await call(path, secondGuest);
+      const unknown = {
+        ...fixture("123456789ab"),
+        seconds: 0,
+        durationPending: true,
+      };
+      await db.query(
+        "UPDATE queue_video_cache SET video=$3::jsonb WHERE room_id=$1 AND video_id=$2",
+        [room, unknown.id, JSON.stringify(unknown)],
+      );
+      const secondId = crypto.randomUUID();
+      assert.equal(
+        (
+          await call(path, secondGuest, {
+            action: "enqueue",
+            url: "https://youtu.be/123456789ab",
+            requestId: secondId,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await call(path, secondGuest, {
+            action: "duration",
+            device: "test-device",
+            currentKey: secondId,
+            duration: 1,
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "duration",
+            device: "second-device",
+            currentKey: secondId,
+            duration: 1,
+          })
+        ).status,
+        409,
+      );
+      assert.equal(
+        (
+          await call(path, hostCookies, {
+            action: "started",
+            device: "test-device",
+            currentKey: secondId,
+            duration: 601,
+          })
+        ).status,
+        200,
+      );
+      const checked = (await call(path, hostCookies)).value as PublicRoom;
+      assert.equal(checked.current, null);
+      assert.equal(
+        checked.entries.find((e) => e.id === secondId)?.status,
+        "removed",
+      );
+      assert.match(
+        checked.entries.find((e) => e.id === secondId)?.reason || "",
+        /10/,
+      );
       const recovered = await call("/api/rooms", recoveredCookies, {
         action: "recover",
         room,
@@ -239,7 +299,7 @@ test(
       assert.equal((await call(path, recoveredCookies)).value.host, true);
       assert.equal(
         (await call(path, recoveredCookies)).value.entries.length,
-        1,
+        2,
       );
       await db.query(
         "UPDATE queue_rooms SET expires_at=now()-interval '1 second' WHERE id=$1",

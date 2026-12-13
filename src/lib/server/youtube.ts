@@ -25,13 +25,14 @@ const itemSchema = z.object({
   }),
 });
 export async function youtube(id: string, room: string): Promise<Video> {
+  const key = process.env.YOUTUBE_API_KEY;
   const cached = await pool.query<{ video: Video }>(
     "SELECT video FROM queue_video_cache WHERE room_id=$1 AND video_id=$2 AND expires_at>now()",
     [room, id],
   );
-  if (cached.rows[0]) return cached.rows[0].video;
-  const key = process.env.YOUTUBE_API_KEY;
-  if (!key) throw new AppError("ยังไม่ได้ตั้งค่า YouTube API key กรุณาแจ้งผู้ดูแล", 503);
+  if (cached.rows[0] && (!key || !cached.rows[0].video.durationPending))
+    return cached.rows[0].video;
+  if (!key) return youtubeOEmbed(id, room);
   const date = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Los_Angeles",
   }).format(new Date());
@@ -93,6 +94,61 @@ export async function youtube(id: string, room: string): Promise<Video> {
     channel: item.snippet.channelTitle,
     seconds: durationSeconds(item.contentDetails.duration || "P0D"),
     live: item.snippet.liveBroadcastContent === "live",
+    thumbnail: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+  };
+  await pool.query(
+    "INSERT INTO queue_video_cache(room_id,video_id,video,expires_at) SELECT $1,$2,$3::jsonb,now()+interval '6 hours' WHERE EXISTS(SELECT 1 FROM queue_rooms WHERE id=$1 AND expires_at>now()) ON CONFLICT(room_id,video_id) DO UPDATE SET video=EXCLUDED.video, expires_at=EXCLUDED.expires_at",
+    [room, id, JSON.stringify(video)],
+  );
+  return video;
+}
+
+const embedSchema = z.object({
+  title: z.string().min(1).max(1000),
+  author_name: z.string().min(1).max(300),
+  provider_name: z.literal("YouTube"),
+  type: z.literal("video"),
+});
+async function youtubeOEmbed(id: string, room: string): Promise<Video> {
+  const url = new URL("https://www.youtube.com/oembed");
+  url.search = new URLSearchParams({
+    url: `https://www.youtube.com/watch?v=${id}`,
+    format: "json",
+  }).toString();
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+      redirect: "error",
+    });
+  } catch {
+    throw new AppError("ติดต่อ YouTube ไม่ได้ กรุณาลองใหม่", 503);
+  }
+  if (!response.ok)
+    throw new AppError(
+      response.status === 404 ||
+        response.status === 401 ||
+        response.status === 403
+        ? "คลิปนี้ไม่เปิดเผยหรือ YouTube ไม่อนุญาตให้ฝังบนเว็บ"
+        : "YouTube ยังไม่พร้อม กรุณาลองใหม่",
+      response.status === 429 || response.status >= 500 ? 503 : 400,
+    );
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new AppError("ข้อมูลเพลงจาก YouTube ไม่สมบูรณ์", 503);
+  }
+  const parsed = embedSchema.safeParse(body);
+  if (!parsed.success) throw new AppError("ข้อมูลเพลงจาก YouTube ไม่สมบูรณ์", 503);
+  const video: Video = {
+    id,
+    title: parsed.data.title,
+    channel: parsed.data.author_name,
+    seconds: 0,
+    live: false,
+    durationPending: true,
     thumbnail: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
   };
   await pool.query(

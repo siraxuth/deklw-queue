@@ -53,14 +53,6 @@ export async function guest() {
   }
   return id;
 }
-export async function school() {
-  const value = unsigned((await cookies()).get("queue_school")?.value);
-  return Boolean(
-    value &&
-    Number(value.split(":")[0]) > Date.now() &&
-    value.split(":")[1] === process.env.SCHOOL_CODE_HASH?.slice(0, 16),
-  );
-}
 export async function host(id: string, expected: string) {
   const raw = (await cookies()).get(`queue_host_${id}`)?.value;
   return Boolean(raw && matches(hash(raw), expected));

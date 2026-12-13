@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AudioLines,
   QrCode,
@@ -14,7 +14,7 @@ import { Header } from "./header";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Input } from "./ui/input";
-import { Field, FieldLabel, FieldGroup, FieldDescription } from "./ui/field";
+import { Field, FieldLabel, FieldGroup } from "./ui/field";
 import {
   Dialog,
   DialogTrigger,
@@ -27,41 +27,54 @@ import { Alert, AlertTitle, AlertDescription } from "./ui/alert";
 import { AnimatedShinyText } from "./ui/animated-shiny-text";
 import { api } from "@/lib/client";
 
-export function Home() {
-  const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [code, setCode] = useState("");
+export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
+  const [busy, setBusy] = useState(!recoverOnly);
+  const initialized = useRef(false);
+  const autoAllowed = useRef(true);
+  const creating = useRef(false);
   const [room, setRoom] = useState("");
   const [recovery, setRecovery] = useState("");
   const [setup, setSetup] = useState(false);
-  useEffect(() => {
-    void api<{ school: boolean }>("/api/session")
-      .then((v) => setReady(v.school))
-      .catch(() => {});
-    void api<{ room: string | null }>("/api/rooms")
-      .then((v) => {
-        if (v.room) window.location.replace(`/${v.room}`);
-      })
-      .catch(() => {});
-    void api("/api/health").catch(() => setSetup(true));
-  }, []);
-  async function create(event: React.FormEvent) {
-    event.preventDefault();
+  async function openRoom() {
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     try {
-      if (!ready) {
-        await api("/api/session", { code });
-        setReady(true);
-      }
-      const v = await api<{ room: string; recovery: string }>("/api/rooms", {
+      const v = await api<{ room: string; recovery?: string }>("/api/rooms", {
         action: "create",
       });
-      sessionStorage.setItem(`recovery:${v.room}`, v.recovery);
-      window.location.assign(`/${v.room}`);
+      if (v.recovery) sessionStorage.setItem(`recovery:${v.room}`, v.recovery);
+      if (autoAllowed.current) window.location.replace(`/${v.room}`);
     } catch (error) {
       toast.error((error as Error).message);
+      setSetup(true);
       setBusy(false);
+    } finally {
+      creating.current = false;
     }
+  }
+  useEffect(() => {
+    autoAllowed.current = true;
+    if (!recoverOnly && !initialized.current) {
+      initialized.current = true;
+      void api<{ room: string | null }>("/api/rooms")
+        .then((v) => {
+          if (!autoAllowed.current) return;
+          if (v.room) window.location.replace(`/${v.room}`);
+          else void openRoom();
+        })
+        .catch(() => {
+          if (autoAllowed.current) void openRoom();
+        });
+    }
+    return () => {
+      autoAllowed.current = false;
+    };
+    // Initialization runs once per mounted home page, including React Strict Mode replay.
+  }, [recoverOnly]);
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    await openRoom();
   }
   async function recover(event: React.FormEvent) {
     event.preventDefault();
@@ -89,7 +102,8 @@ export function Home() {
             <ShieldCheck />
             <AlertTitle>พร้อมเริ่มเมื่อผู้ดูแลตั้งค่าเซิร์ฟเวอร์</AlertTitle>
             <AlertDescription>
-              ต้องเชื่อมต่อฐานข้อมูล ตั้งรหัสโรงเรียน และ YouTube API key ก่อนเปิดห้องจริง
+              เปิดห้องไม่สำเร็จ กรุณาตรวจการเชื่อมต่อฐานข้อมูลและการตั้งค่าเว็บไซต์
+              ไม่ต้องใส่รหัสโรงเรียนหรือ YouTube API key
             </AlertDescription>
           </Alert>
         )}
@@ -109,25 +123,6 @@ export function Home() {
             </p>
             <form onSubmit={create} className="w-full max-w-md">
               <FieldGroup>
-                {!ready && (
-                  <Field>
-                    <FieldLabel htmlFor="school-code">
-                      รหัสสำหรับครูและผู้ดูแล
-                    </FieldLabel>
-                    <Input
-                      id="school-code"
-                      type="password"
-                      autoComplete="current-password"
-                      placeholder="ใส่รหัสโรงเรียน"
-                      required
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                    <FieldDescription>
-                      ยืนยันครั้งแรก เครื่องนี้จะจำสิทธิ์ไว้ 7 วัน
-                    </FieldDescription>
-                  </Field>
-                )}
                 <Button type="submit" size="lg" disabled={busy}>
                   {busy ? (
                     <Loader2
@@ -137,11 +132,11 @@ export function Home() {
                   ) : (
                     <Headphones data-icon="inline-start" />
                   )}
-                  เปิดห้องเพลงของเรา
+                  {busy ? "กำลังเปิดห้องให้อัตโนมัติ…" : "เปิดห้องเพลงของเรา"}
                 </Button>
               </FieldGroup>
             </form>
-            <Dialog>
+            <Dialog defaultOpen={recoverOnly}>
               <DialogTrigger render={<Button variant="ghost" />}>
                 <KeyRound data-icon="inline-start" />
                 กลับเข้าห้องเดิมด้วยรหัสกู้ห้อง
@@ -186,7 +181,7 @@ export function Home() {
               </DialogContent>
             </Dialog>
             <p className="text-sm text-muted-foreground">
-              ฟรีสำหรับทุกคนในโรงเรียน · ไม่ต้องมีบัญชีผู้ฟัง
+              ฟรี · เปิดเว็บแล้วได้ห้องเลย · ไม่ต้องใส่รหัสหรือ API key
             </p>
           </section>
           <section

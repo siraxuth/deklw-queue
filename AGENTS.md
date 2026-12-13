@@ -4,8 +4,9 @@
 
 - School music queue, Thai-first, host plays a visible YouTube MV; guests submit links.
 - Keep all core flows free on the existing Linux server. No paid AI, subscriptions, card requirements, automatic billing or paid fallbacks.
-- Never claim content filtering guarantees safe lyrics or imagery. Fail closed when metadata cannot be verified.
-- One playback device per room. Server controls FIFO order, permissions, counters, cooldowns and idempotency. Never trust client video metadata.
+- Never claim content filtering guarantees safe lyrics or imagery. Default to keyless oEmbed + IFrame playback. oEmbed does not provide ratings or duration; enforce duration at the authenticated player and disclose delayed checks. An optional Data API key enables stronger prechecks.
+- Anyone may create a room without a school code. Preserve per-room host secrets and recovery codes; public URLs never grant host rights.
+- One playback device per room. Server controls FIFO order, permissions, counters, cooldowns and idempotency. Never trust guest-supplied video metadata. In keyless mode only the authenticated playback device holding the lease may report observed duration.
 - Blacklist remaining allowance counts actual first playback, once per entry. Immediate ban stops playback. Ordinary songs may repeat after the room cooldown.
 - Expire rooms after seven days of host inactivity. Guest actions never renew expiry. Delete all room data and cache via cascading cleanup. Never log room contents or secrets or put ephemeral tables into long-term backups.
 

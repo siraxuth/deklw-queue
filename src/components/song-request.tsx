@@ -86,7 +86,7 @@ export function SongRequest({ room }: { room: string }) {
                 }}
               />
               <FieldDescription>
-                ตรวจสอบชื่อและความยาวก่อนเพิ่มเข้าคิว
+                ตรวจชื่อเพลงก่อนเพิ่มคิว หากไม่ใช้ key จะตรวจความยาวเมื่อเริ่มเล่นที่เครื่องโฮสต์
               </FieldDescription>
               {error && <FieldError>{error}</FieldError>}
             </Field>
@@ -103,7 +103,10 @@ export function SongRequest({ room }: { room: string }) {
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{video.title}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {formatTime(video.seconds)} · {video.channel}
+                    {video.durationPending
+                      ? "ตรวจความยาวตอนเล่น"
+                      : formatTime(video.seconds)}{" "}
+                    · {video.channel}
                   </p>
                 </div>
               </div>

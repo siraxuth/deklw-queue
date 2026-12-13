@@ -9,7 +9,6 @@ import {
   jsonBody,
   matches,
   originGuard,
-  school,
   setCookie,
   signed,
   token,
@@ -68,9 +67,17 @@ export async function POST(request: Request) {
       await setCookie("queue_last_room", signed(data.room), 365);
       return Response.json({ room: data.room });
     }
-    if (!(await school()))
-      throw new AppError("กรุณาใส่รหัสโรงเรียนก่อนสร้างห้อง", 403);
-    await rateLimit("school-room-create", 100, 86400);
+    const previous = unsigned((await cookies()).get("queue_last_room")?.value);
+    if (previous) {
+      try {
+        const row = await readRoom(previous);
+        if (await host(previous, row.host_hash))
+          return Response.json({ room: previous });
+      } catch (error) {
+        if (!(error instanceof AppError) || error.status !== 404) throw error;
+      }
+    }
+    await rateLimit("room-create", 100, 86400);
     const id = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
     const hostToken = token();
     const recovery = token();

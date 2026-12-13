@@ -64,6 +64,8 @@ export function YouTubePlayer(props: Props) {
   const player = useRef<YT.Player | null>(null);
   const latest = useRef(props);
   const loadedKey = useRef<string | null>(null);
+  const startedPlayback = useRef<{ key: string; at: number } | null>(null);
+  const reportingDuration = useRef(false);
   const appliedSeek = useRef<number>(-1);
   const appliedPause = useRef<boolean | null>(null);
   const [ready, setReady] = useState(false);
@@ -109,8 +111,15 @@ export function YouTubePlayer(props: Props) {
                 );
               if (event.data === 1) {
                 setBlocked(false);
+                if (startedPlayback.current?.key !== currentKey)
+                  startedPlayback.current = { key: currentKey, at: Date.now() };
                 void p.send(
-                  { action: "started", device: p.device, currentKey },
+                  {
+                    action: "started",
+                    device: p.device,
+                    currentKey,
+                    duration: event.target.getDuration() || undefined,
+                  },
                   true,
                 );
                 if (p.room.paused)
@@ -174,9 +183,10 @@ export function YouTubePlayer(props: Props) {
       loadedKey.current = room.current.key;
       appliedSeek.current = room.seekVersion;
       appliedPause.current = null;
-      const options = room.current.video.live
-        ? { videoId: room.current.video.id }
-        : { videoId: room.current.video.id, startSeconds: room.position };
+      const options =
+        room.current.video.live || room.current.video.durationPending
+          ? { videoId: room.current.video.id }
+          : { videoId: room.current.video.id, startSeconds: room.position };
       if (room.paused) player.current.cueVideoById(options);
       else player.current.loadVideoById(options);
     }
@@ -206,6 +216,53 @@ export function YouTubePlayer(props: Props) {
       const value = player.current?.getCurrentTime() || 0;
       setPosition(value);
       latest.current.reportPosition(value);
+      const p = latest.current;
+      if (
+        p.room.current?.entryId &&
+        startedPlayback.current?.key === p.room.current.key &&
+        !reportingDuration.current
+      ) {
+        const duration = player.current?.getDuration() || 0;
+        if (
+          Number.isFinite(duration) &&
+          duration > 0 &&
+          (p.room.current.video.durationPending ||
+            duration > p.room.rules.maxMinutes * 60)
+        ) {
+          reportingDuration.current = true;
+          void p
+            .send(
+              {
+                action: "duration",
+                device: p.device,
+                currentKey: p.room.current.key,
+                duration,
+              },
+              true,
+            )
+            .finally(() => {
+              reportingDuration.current = false;
+            });
+        } else if (
+          p.room.current.video.durationPending &&
+          Date.now() - startedPlayback.current.at > 15000
+        ) {
+          reportingDuration.current = true;
+          void p
+            .send(
+              {
+                action: "failed",
+                device: p.device,
+                currentKey: p.room.current.key,
+                reason: "duration-unknown",
+              },
+              true,
+            )
+            .finally(() => {
+              reportingDuration.current = false;
+            });
+        }
+      }
     }, 1000);
     return () => clearInterval(interval);
   }, [ready]);
@@ -289,7 +346,9 @@ export function YouTubePlayer(props: Props) {
               min={0}
               max={current.video.seconds || 1}
               step={1}
-              disabled={current.video.live || !ready}
+              disabled={
+                current.video.live || current.video.durationPending || !ready
+              }
               onValueChange={(value) =>
                 setPosition(Array.isArray(value) ? value[0] : value)
               }
@@ -301,7 +360,11 @@ export function YouTubePlayer(props: Props) {
               }
             />
             <span className="text-sm text-muted-foreground tabular-nums">
-              {current.video.live ? "LIVE" : formatTime(current.video.seconds)}
+              {current.video.live
+                ? "LIVE"
+                : current.video.durationPending
+                  ? "—:—"
+                  : formatTime(current.video.seconds)}
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4">
