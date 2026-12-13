@@ -14,3 +14,6 @@ CREATE TABLE IF NOT EXISTS queue_video_cache (
 );
 CREATE TABLE IF NOT EXISTS queue_limits (key text PRIMARY KEY, count integer NOT NULL, expires_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS queue_api_budget(day text PRIMARY KEY,count integer NOT NULL);
+CREATE TABLE IF NOT EXISTS queue_search_budget(day text PRIMARY KEY,count integer NOT NULL);
+CREATE TABLE IF NOT EXISTS queue_discovery_cache(key text PRIMARY KEY,result jsonb NOT NULL,expires_at timestamptz NOT NULL);
+CREATE INDEX IF NOT EXISTS queue_discovery_expiry ON queue_discovery_cache(expires_at);

@@ -61,6 +61,36 @@ test(
       const path = `/api/rooms/${room}`;
       assert.equal((await call(path, hostCookies)).value.host, true);
       assert.equal((await call(path, guestCookies)).value.host, false);
+      const discoveryPath = `${path}/music`;
+      const discovery = await call(discoveryPath, guestCookies, {
+        mode: "popular",
+        genre: "all",
+      });
+      assert.equal(discovery.status, 200);
+      assert.equal(
+        discovery.value.configured,
+        Boolean(process.env.YOUTUBE_API_KEY),
+      );
+      assert.ok(Array.isArray(discovery.value.items));
+      if (!discovery.value.configured)
+        assert.deepEqual(discovery.value.items, []);
+      assert.equal(
+        (await call(discoveryPath, guestCookies, { mode: "search", q: "x" }))
+          .status,
+        400,
+      );
+      assert.equal(
+        (
+          await call(
+            discoveryPath,
+            guestCookies,
+            { mode: "popular" },
+            "https://evil.example",
+          )
+        ).status,
+        403,
+      );
+
       assert.equal(
         (await call(path, guestCookies, { action: "pause", paused: true }))
           .status,

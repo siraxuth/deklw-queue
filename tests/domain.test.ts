@@ -10,6 +10,7 @@ import {
   markStarted,
   observeDuration,
   publicRoom,
+  selectNext,
   videoId,
   type Video,
 } from "../src/lib/domain";
@@ -211,4 +212,16 @@ test("a growing keyless stream cannot bypass max duration after its initial obse
   observeDuration(s, "live-like", 601, start + 600000);
   assert.equal(s.current, null);
   assert.equal(s.entries[0].status, "removed");
+});
+
+test("keyless fallback broadcasts keep the live edge instead of persisting an elapsed broadcast clock", () => {
+  const s = initialState();
+  s.fallback = [{ ...song(), seconds: 0, durationPending: true }];
+  selectNext(s);
+  const key = s.current!.key;
+  observeDuration(s, key, 30_000_000, start);
+  assert.equal(s.current?.key, key);
+  assert.equal(s.current?.video.seconds, 0);
+  assert.equal(s.current?.video.durationPending, true);
+  assert.equal(s.position, 0);
 });

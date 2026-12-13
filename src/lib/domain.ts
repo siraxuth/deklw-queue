@@ -276,9 +276,11 @@ export function observeDuration(
     return;
   const video = s.current.video;
   const entry = s.entries.find((e) => e.id === s.current?.entryId);
+  // Fallback streams keep their unknown/live timeline; elapsed broadcast time is not a VOD duration.
+  if (!entry) return;
   const verified: Video = { ...video, seconds, durationPending: false };
   try {
-    assertVideo(verified, s.rules, !entry);
+    assertVideo(verified, s.rules);
   } catch (error) {
     if (entry) {
       entry.status = "removed";

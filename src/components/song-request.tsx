@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { Plus, Search, Loader2 } from "lucide-react";
+import { Plus, Search, Loader2, Music2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, requestId as newRequestId } from "@/lib/client";
 import { type Video, formatTime } from "@/lib/domain";
@@ -22,7 +22,10 @@ import {
   CardContent,
   CardFooter,
 } from "./ui/card";
+import { MusicBrowser } from "./music-browser";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "./ui/tabs";
 export function SongRequest({ room }: { room: string }) {
+  const [tab, setTab] = useState("browse");
   const [url, setUrl] = useState("");
   const [video, setVideo] = useState<Video | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,75 +65,106 @@ export function SongRequest({ room }: { room: string }) {
     <Card>
       <CardHeader>
         <CardTitle>เพลงต่อไป เป็นของคุณ</CardTitle>
-        <CardDescription>วางลิงก์ YouTube แล้วเข้าคิวได้เลย</CardDescription>
+        <CardDescription>
+          ค้นหาเพลงโปรด หรือวางลิงก์ YouTube เพื่อเข้าคิว
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <form id={`song-${room}`} onSubmit={submit}>
-          <FieldGroup>
-            <Field data-invalid={Boolean(error)}>
-              <FieldLabel htmlFor={`url-${room}`}>ลิงก์เพลง</FieldLabel>
-              <Input
-                id={`url-${room}`}
-                type="url"
-                placeholder="https://youtu.be/..."
-                autoComplete="off"
-                required
-                value={url}
-                aria-invalid={Boolean(error)}
-                disabled={busy}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setVideo(null);
-                  setError("");
-                  requestId.current = null;
-                }}
-              />
-              <FieldDescription>
-                ตรวจชื่อเพลงก่อนเพิ่มคิว หากไม่ใช้ key จะตรวจความยาวเมื่อเริ่มเล่นที่เครื่องโฮสต์
-              </FieldDescription>
-              {error && <FieldError>{error}</FieldError>}
-            </Field>
-            {video && (
-              <div className="flex items-start gap-3 rounded-xl border border-border p-3">
-                <Image
-                  unoptimized
-                  src={video.thumbnail}
-                  alt=""
-                  width={96}
-                  height={54}
-                  className="rounded-md"
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{video.title}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {video.durationPending
-                      ? "ตรวจความยาวตอนเล่น"
-                      : formatTime(video.seconds)}{" "}
-                    · {video.channel}
-                  </p>
-                </div>
-              </div>
-            )}
-          </FieldGroup>
-        </form>
+        <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
+          <TabsList className="w-full">
+            <TabsTrigger value="browse">
+              <Music2 />
+              ค้นหาเพลง
+            </TabsTrigger>
+            <TabsTrigger value="link">
+              <Link2 />
+              วางลิงก์
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="browse">
+            <MusicBrowser
+              room={room}
+              onSelect={(selected) => {
+                setUrl(`https://www.youtube.com/watch?v=${selected.id}`);
+                setVideo(selected);
+                setError("");
+                requestId.current = newRequestId();
+                setTab("link");
+              }}
+            />
+          </TabsContent>
+          <TabsContent value="link">
+            <form id={`song-${room}`} onSubmit={submit}>
+              <FieldGroup>
+                <Field data-invalid={Boolean(error)}>
+                  <FieldLabel htmlFor={`url-${room}`}>ลิงก์เพลง</FieldLabel>
+                  <Input
+                    id={`url-${room}`}
+                    type="url"
+                    placeholder="https://youtu.be/..."
+                    autoComplete="off"
+                    required
+                    value={url}
+                    aria-invalid={Boolean(error)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      setUrl(e.target.value);
+                      setVideo(null);
+                      setError("");
+                      requestId.current = null;
+                    }}
+                  />
+                  <FieldDescription>
+                    ตรวจชื่อเพลงก่อนเพิ่มคิว หากไม่ใช้ key
+                    จะตรวจความยาวเมื่อเริ่มเล่นที่เครื่องโฮสต์
+                  </FieldDescription>
+                  {error && <FieldError>{error}</FieldError>}
+                </Field>
+                {video && (
+                  <div className="flex items-start gap-3 rounded-xl border border-border p-3">
+                    <Image
+                      unoptimized
+                      src={video.thumbnail}
+                      alt=""
+                      width={96}
+                      height={54}
+                      className="rounded-md"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{video.title}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {video.durationPending
+                          ? "ตรวจความยาวตอนเล่น"
+                          : formatTime(video.seconds)}{" "}
+                        · {video.channel}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </FieldGroup>
+            </form>
+          </TabsContent>
+        </Tabs>
       </CardContent>
-      <CardFooter>
-        <Button
-          className="w-full"
-          type="submit"
-          form={`song-${room}`}
-          disabled={busy || !url}
-        >
-          {busy ? (
-            <Loader2 data-icon="inline-start" className="animate-spin" />
-          ) : video ? (
-            <Plus data-icon="inline-start" />
-          ) : (
-            <Search data-icon="inline-start" />
-          )}
-          {video ? "ยืนยัน เพิ่มเพลงเข้าคิว" : "ตรวจสอบเพลง"}
-        </Button>
-      </CardFooter>
+      {tab === "link" && (
+        <CardFooter>
+          <Button
+            className="w-full"
+            type="submit"
+            form={`song-${room}`}
+            disabled={busy || !url}
+          >
+            {busy ? (
+              <Loader2 data-icon="inline-start" className="animate-spin" />
+            ) : video ? (
+              <Plus data-icon="inline-start" />
+            ) : (
+              <Search data-icon="inline-start" />
+            )}
+            {video ? "ยืนยัน เพิ่มเพลงเข้าคิว" : "ตรวจสอบเพลง"}
+          </Button>
+        </CardFooter>
+      )}
     </Card>
   );
 }

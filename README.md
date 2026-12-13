@@ -1,6 +1,6 @@
 # DEKGP Queue
 
-ระบบคิวเพลง YouTube สำหรับโรงเรียนและรถทัวร์ ใช้ Linux server ที่มีอยู่ เปิดเว็บแล้วสร้างห้องอัตโนมัติ ไม่ต้องใช้รหัสโรงเรียนหรือ YouTube API key โฮสต์เปิด MV นักเรียนสแกน QR วางลิงก์ แล้วระบบเล่นตามคิว รองรับภาษาไทย มือถือ คอมพิวเตอร์ และ Light / Dark / System
+ระบบคิวเพลง YouTube สำหรับโรงเรียนและรถทัวร์ ใช้ Linux server ที่มีอยู่ เปิดเว็บแล้วสร้างห้องอัตโนมัติ ไม่ต้องใช้รหัสโรงเรียน โฮสต์เปิด MV นักเรียนสแกน QR ค้นหาเพลงหรือวางลิงก์ แล้วระบบเล่นตามคิว รองรับภาษาไทย มือถือ คอมพิวเตอร์ และ Light / Dark / System
 
 ## เริ่มใช้งาน
 
@@ -11,16 +11,17 @@ npm ci
 npm run setup
 ```
 
-คำสั่ง setup สร้าง `.env` แบบอ่านได้เฉพาะเจ้าของและสร้าง SESSION_SECRET ให้อัตโนมัติ หากมี `.env` อยู่แล้วจะไม่เขียนทับ ไม่ต้องตั้งรหัสโรงเรียนหรือสมัคร Google API
+คำสั่ง setup สร้าง `.env` แบบอ่านได้เฉพาะเจ้าของและสร้าง SESSION_SECRET ให้อัตโนมัติ หากมี `.env` อยู่แล้วจะไม่เขียนทับ ไม่ต้องตั้งรหัสโรงเรียน หากต้องการค้นหาและเพลงยอดนิยมให้เพิ่ม YouTube API key ตามวิธีด้านล่าง
 
 แก้ `.env`:
 
 - `DATABASE_URL`: ฐานข้อมูล PostgreSQL สำหรับระบบนี้โดยเฉพาะ
 - `APP_URL`: URL หลักที่ผู้อื่นเข้าถึงได้ เช่น `https://queue.dekgp.com` ใช้เป็นปลายทาง QR และอนุญาตคำขอจาก origin นี้
 - `APP_ALLOWED_ORIGINS`: origin เพิ่มเติมที่อนุญาต คั่นด้วย comma เช่น `http://localhost:3000,http://127.0.0.1:3000` ใช้เฉพาะเมื่อมีหลายทางเข้า เว้นว่างได้
-- `YOUTUBE_API_KEY`: **ไม่บังคับ เว้นว่างได้** ระบบใช้ YouTube oEmbed ดึงชื่อและช่อง พร้อม IFrame เล่นวิดีโอ หากต้องการตรวจเรต/ความยาวก่อนเข้าคิวมากขึ้น ค่อยเพิ่ม key ของ [YouTube Data API](https://developers.google.com/youtube/v3/getting-started) ภายหลัง
+- `YOUTUBE_API_KEY`: เปิดค้นหาเพลง ชาร์ตยอดนิยม และตรวจ metadata ก่อนเข้าคิว เก็บฝั่งเซิร์ฟเวอร์เท่านั้น เว้นว่างได้สำหรับโหมดวางลิงก์ผ่าน oEmbed
 - `SESSION_SECRET`: สร้างให้แล้วโดย setup ห้ามเปิดเผย
 - `YOUTUBE_DAILY_BUDGET`: เพดานการเรียกตรวจ metadata ต่อวัน ใช้เฉพาะเมื่อใส่ key ค่าเริ่มต้น 9,000 ปรับให้ต่ำกว่าโควตาของ Google project จริง รีเซ็ตตามเวลา Pacific
+- `YOUTUBE_SEARCH_DAILY_BUDGET`: เพดานคำขอค้นหาแยกจาก metadata ค่าเริ่มต้น 90 ครั้ง/วัน ตั้งให้ต่ำกว่าโควตาค้นหาจริงของโปรเจกต์
 - `YOUTUBE_REGION`: ประเทศที่เครื่องเล่นใช้งาน ค่าเริ่มต้น TH
 - `COOKIE_SECURE`: true เมื่อใช้ HTTPS; สำหรับทดสอบ HTTP ภายใน localhost/LAN ให้ใช้ false
 
@@ -32,6 +33,37 @@ npm run dev
 ```
 
 เปิด `http://localhost:3000` ระบบจะสร้างหรือกลับเข้าห้องให้อัตโนมัติ ดาวน์โหลดรหัสกู้ห้องก่อนปิดหน้าต่าง กด “ใช้เครื่องนี้เปิดเพลง” เพื่อเป็นเครื่องเล่นหลัก
+
+## สร้าง YouTube API key
+
+เปิดคู่มือในแอปที่ `/youtube-setup` หรือทำตามนี้:
+
+1. เข้า [Google Cloud Console](https://console.cloud.google.com/projectcreate) สร้างหรือเลือกโปรเจกต์
+2. APIs & Services → Library → ค้นหา **YouTube Data API v3** → Enable
+3. Credentials → Create credentials → API key ไม่ต้องสร้าง OAuth สำหรับอ่านข้อมูลสาธารณะ
+4. Restrict key → API restrictions → เลือก **YouTube Data API v3** เซิร์ฟเวอร์จริงให้จำกัดด้วย public outbound IP ของเซิร์ฟเวอร์ ไม่ใช้ HTTP referrers เพราะคำขอออกจากเซิร์ฟเวอร์ สำหรับ localhost ให้ใช้ IP สาธารณะของอินเทอร์เน็ตที่เครื่องเชื่อมต่อ
+5. ใส่ใน `.env` (อย่าใช้ชื่อ NEXT_PUBLIC_ และอย่าส่ง key เข้าแชต):
+
+```dotenv
+YOUTUBE_API_KEY=key_ที่สร้าง
+YOUTUBE_REGION=TH
+YOUTUBE_DAILY_BUDGET=9000
+YOUTUBE_SEARCH_DAILY_BUDGET=90
+```
+
+6. รีสตาร์ตโปรเซสแอป: development กด Ctrl+C แล้ว `npm run dev`; production ที่ใช้ systemd ใช้ `sudo systemctl restart queue` (ตรวจชื่อ service ที่ติดตั้งจริง) สำหรับ local standalone หยุดโปรเซสเดิมก่อน `npm start` แล้วรีเฟรชห้อง
+
+ดู [คู่มือ credentials ของ YouTube](https://developers.google.com/youtube/data/guides/authentication) และ [ข้อจำกัด API key](https://docs.cloud.google.com/docs/authentication/api-keys) หากพบ 403 ให้ตรวจ API enable, API/IP restrictions และโควตาใน Console หาก key รั่วให้หมุน key ใหม่
+
+### ค้นหาและเพลงแนะนำ
+
+- ใช้แท็บค้นหาเพลงได้ทั้งโฮสต์และมือถือ มีไอคอนเพลง ภาพปก ช่อง ความยาว และปุ่มเลือกก่อนยืนยันเข้าคิว
+- ยอดนิยมมาจาก `videos.list(chart=mostPopular,videoCategoryId=10,regionCode=TH)` ของ YouTube ไม่ใช่รายการที่แต่งขึ้นหรือคำแนะนำส่วนบุคคล บางคลิปอาจถูกกรองเพราะข้อจำกัดอายุ/ประเทศ/การฝัง
+- แนวเพลงเป็นคำกรองค้นหา (ไทย ป๊อป ร็อก ฮิปฮอป แจ๊ส คลาสสิก Lofi บรรเลง) ไม่ใช่ป้ายแนวเพลงที่ YouTube รับรอง ใช้ `search.list` หมวด Music และ `safeSearch=strict` แล้วตรวจ metadata แบบ batch
+- ผลลัพธ์ที่ผิดกฎความยาว คำต้องห้าม หรือ blacklist ของห้องจะแสดงเหตุผลและเลือกไม่ได้ ตรวจซ้ำฝั่งเซิร์ฟเวอร์เมื่อเพิ่มคิว
+- แคชข้อมูลสาธารณะ 15 นาทีร่วมทุกห้องและรวมคำขอพร้อมกันในโปรเซส ไม่เก็บรหัสห้อง/ตัวตนผู้ค้นใน discovery cache รีเซ็ตโควตาตามวัน Pacific แยก search กับ metadata
+- กดค้นหาเท่านั้นจึงเรียก API ไม่ค้นหาทุกตัวอักษร ค่าโควตาใน Google Console เป็นหลัก การใช้ทั้งโรงเรียนอาจชนเพดานค้นหาต่อวันแม้ระบบไม่มีค่าบริการเพิ่มเติม ไม่มีการซื้อโควตาหรือบริการเสียเงินอัตโนมัติ
+- ไม่มี key จะแสดงคู่มือตั้งค่าและยังวางลิงก์ได้ ไม่แสดงเพลงตัวอย่างเป็นผลลัพธ์จริง เมื่อค้นหาเต็มยังใช้ลิงก์ได้ถ้าโควตาตรวจข้อมูลยังเหลือ
 
 ## พฤติกรรมที่ทำงานแล้ว
 

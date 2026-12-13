@@ -1,3 +1,23 @@
+# เพิ่มค้นหาเพลง เพลงยอดนิยม และ YouTube API (ล่าสุด)
+
+ตรวจ 13 ธันวาคม 2026 ในเครื่องพัฒนา เพิ่ม API key จริงใน `.env` ที่ถูก ignore และ chmod 0600 ไม่ใส่ใน source หรือ archive
+
+- `npm run check` ผ่าน: rules, typecheck, lint, tests และ production build; 28 กรณี, ผ่าน 27, ข้าม HTTP integration 1 ซึ่งรันแยกกับเซิร์ฟเวอร์ทดสอบ
+- PostgreSQL integration ผ่าน รวม concurrent writes, row locking, idempotency และ expiry
+- HTTP keyless integration ผ่านแยกบน loopback 3001 ทดสอบห้องของตัวเองและล้างหลังจบ รวม discovery เมื่อไม่มี key, invalid query และ Origin guard
+- YouTube จริงตอบ HTTP 200 สำหรับการค้นหา ชาร์ตเพลงยอดนิยมประเทศไทย และ metadata; API key ไม่ถูกส่งให้ browser
+- Browser ตรวจ search ชื่อเพลง/ศิลปิน, เลือกแนวป๊อปแล้วค้นหา, ภาพปก/ไอคอน/ความยาว, เลือกก่อนยืนยัน และส่งเพลงผ่าน LAN URL เข้าห้องโฮสต์สำเร็จ
+- เปิด MV เพลงจากผลยอดนิยมใน YouTube IFrame จริงได้ เห็นเวลาขยับและปุ่ม Pause, กรอจาก slider และหยุดชั่วคราวได้
+- หน้าขอเพลงผ่าน LAN ตรวจ viewport 390px: client width และ scroll width เท่ากัน 375px ไม่มี horizontal overflow ตรวจทั้ง light/dark ผ่านหน้าห้องโฮสต์และผู้ฟัง ไม่ได้ใช้โทรศัพท์จริง
+- ทดสอบ API boundary แบบ mock เพิ่ม: batching, strict safe search, cache hit/coalescing, แยก search budget, exhausted quota ไม่เรียก upstream, input validation และกรองคลิปที่ฝังไม่ได้
+- แก้ oEmbed แบบ HTML-only ของไลฟ์: อ่านเฉพาะชื่อจาก iframe ของ YouTube ที่ตรง video ID ไม่ render HTML ทดสอบ Unicode/entities และปฏิเสธ host/ID ปลอม
+- รองรับไลฟ์จริงที่ `uploadStatus=uploaded` เมื่อ API รายงาน live/public/embeddable โดยยังปฏิเสธสถานะ failed/rejected และ VOD ที่ยัง uploaded มี regression test
+- ตรวจพบ Lofi preset เก่าจบการถ่ายทอดแล้วจาก liveStreamingDetails จึงเปลี่ยนเป็นไลฟ์ใหม่ในช่อง Lofi Girl ที่ API รายงาน live; การถ่ายทอดอาจจบหรือเปลี่ยนลิงก์ในอนาคต
+
+แนวเพลงใช้ keyword ของการค้นหา ไม่ใช่ป้ายแนวที่ YouTube รับรอง ชาร์ตเป็น mostPopular หมวด Music ตามประเทศ ไม่ใช่คำแนะนำส่วนตัว SafeSearch/age restriction ไม่รับรองเนื้อเพลงและภาพทุกคลิป ระบบแคช discovery 15 นาทีและจำกัดโควตาค้นหา/metadata แยกกัน ไม่มีการซื้อโควตาหรือบริการเสียเงินอัตโนมัติ
+
+รายการตรวจรุ่นก่อนเก็บไว้ด้านล่างเพื่ออ้างอิง ผลล่าสุดให้ยึดส่วนนี้
+
 # การปรับโหมดไม่มี API key และรหัสโรงเรียน
 
 เวอร์ชันปัจจุบันเปิดหน้าแรกแล้วสร้าง/กลับห้องอัตโนมัติ ใช้ YouTube oEmbed แบบไม่ต้องมี key และยังใช้ IFrame ตัวจริง ความยาวตรวจจากเครื่องเล่นโฮสต์เมื่อเริ่มเล่น ตรวจเรตล่วงหน้าไม่ได้ และอาจเล่นช่วงสั้นก่อนข้ามคลิปยาว รหัสกู้ห้องและสิทธิ์โฮสต์ยังอยู่

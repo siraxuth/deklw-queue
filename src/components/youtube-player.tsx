@@ -338,7 +338,11 @@ export function YouTubePlayer(props: Props) {
         <div className="flex flex-col gap-5 border-y border-border py-5">
           <div className="flex items-center gap-4">
             <span className="w-11 text-sm text-muted-foreground tabular-nums">
-              {current.video.live ? "LIVE" : formatTime(position)}
+              {current.video.live
+                ? "LIVE"
+                : current.video.durationPending
+                  ? "—:—"
+                  : formatTime(position)}
             </span>
             <Slider
               aria-label="กรอเวลาเพลง"

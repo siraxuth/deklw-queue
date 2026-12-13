@@ -414,7 +414,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                         {[
                           {
                             label: "Lofi · ไลฟ์",
-                            url: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+                            url: "https://www.youtube.com/watch?v=rFZHOHl-L8A",
                           },
                           {
                             label: "Lofi · มิกซ์",
@@ -699,8 +699,9 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 </Badge>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                โหมดไม่มี key ตรวจเรตล่วงหน้าไม่ได้ และตรวจความยาวเมื่อเริ่มเล่นที่เครื่องโฮสต์
-                YouTube อาจปฏิเสธคลิปที่ฝังเว็บไม่ได้ โฮสต์ลบหรือ blacklist เพลงได้
+                YouTube API ช่วยตรวจข้อจำกัดอายุ ความยาว และสิทธิ์ฝังเว็บ หากไม่ตั้งค่า key
+                จะตรวจความยาวตอนเริ่มเล่น YouTube อาจปฏิเสธคลิปที่ฝังเว็บไม่ได้ โฮสต์ลบหรือ
+                blacklist เพลงได้
               </p>
             </section>
           </section>
@@ -712,7 +713,9 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                     <CardTitle>แชร์ห้อง แชร์เพลง</CardTitle>
                     <QrCode className="size-5 text-primary" />
                   </div>
-                  <CardDescription>สแกนแล้ววางลิงก์เพลง ไม่ต้องสมัคร</CardDescription>
+                  <CardDescription>
+                    สแกนเพื่อค้นหาหรือวางลิงก์เพลง ไม่ต้องสมัคร
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="flex flex-wrap items-center gap-5">
