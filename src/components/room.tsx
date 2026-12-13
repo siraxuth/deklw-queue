@@ -13,7 +13,6 @@ import {
   ShieldBan,
   Trash2,
   Check,
-  Radio,
   Download,
   KeyRound,
   MonitorPlay,
@@ -329,7 +328,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
     }
   }
   return (
-    <>
+    <div className={join ? undefined : "host-screen"}>
       <Header>
         {isHost && (
           <Button
@@ -636,10 +635,28 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
           </Dialog>
         )}
       </Header>
-      <main className="mx-auto max-w-[1600px] px-5 py-7 md:px-10 md:py-10">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <main
+        className={
+          join
+            ? "mx-auto max-w-[1600px] px-5 py-7 md:px-10 md:py-10"
+            : "host-main"
+        }
+      >
+        <div
+          className={
+            join
+              ? "mb-8 flex flex-wrap items-end justify-between gap-4"
+              : "host-heading flex items-center justify-between gap-3"
+          }
+        >
           <div>
-            <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div
+              className={
+                join
+                  ? "mb-3 flex flex-wrap items-center gap-2"
+                  : "host-room-meta flex items-center gap-2"
+              }
+            >
               <Badge variant="outline">
                 <AudioLines data-icon="inline-start" />
                 ห้อง {id}
@@ -648,10 +665,16 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 {online ? "อัปเดตแบบสด" : "กำลังเชื่อมต่อใหม่…"}
               </span>
             </div>
-            <h1 className="text-3xl leading-snug font-bold md:text-4xl">
+            <h1
+              className={
+                join
+                  ? "text-3xl leading-snug font-bold md:text-4xl"
+                  : "truncate text-xl font-bold"
+              }
+            >
               {room.rules.name}
             </h1>
-            <p className="mt-2 text-muted-foreground">
+            <p className={join ? "mt-2 text-muted-foreground" : "sr-only"}>
               {join
                 ? "เลือกเพลงที่อยากแบ่งปัน แล้วมาต่อคิวด้วยกัน"
                 : "เปิดพื้นที่ให้ทุกคนได้เลือกเพลงของตัวเอง"}
@@ -678,7 +701,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
           )}
         </div>
         {(!online || error || leaseLost) && (
-          <Alert className="mb-6">
+          <Alert className={join ? "mb-6" : "host-status"}>
             <WifiOff />
             <AlertTitle>
               {error ||
@@ -694,12 +717,13 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
         )}
         <div
           className={
-            join
-              ? "grid gap-7 lg:grid-cols-[0.85fr_1.15fr]"
-              : "grid gap-7 xl:grid-cols-[minmax(0,1fr)_390px]"
+            join ? "grid gap-7 lg:grid-cols-[0.85fr_1.15fr]" : "host-content"
           }
         >
-          <section className="min-w-0">
+          <section
+            className={join ? "min-w-0" : "host-player-panel"}
+            aria-label={join ? undefined : "เครื่องเล่นเพลง"}
+          >
             {join ? (
               <div className="flex flex-col gap-5">
                 <SongRequest room={id} />
@@ -750,128 +774,116 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 }}
               />
             )}
-            {!join && (
+            {isHost && room.current && (
+              <div className="host-moderation flex shrink-0 flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setBanVideo(room.current!.video);
+                    setAllowance(0);
+                  }}
+                >
+                  <ShieldBan data-icon="inline-start" />
+                  Blacklist เพลงปัจจุบัน
+                </Button>
+                {!enabled && (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void send({
+                        action: "skip",
+                        currentKey: room.current!.key,
+                      })
+                    }
+                  >
+                    ข้ามเพลงปัจจุบัน
+                  </Button>
+                )}
+              </div>
+            )}
+            {join && (
               <section className="mt-8">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="text-xl font-semibold">บรรยากาศไม่มีสะดุด</h2>
-                  <Badge variant="secondary">
-                    <Radio data-icon="inline-start" />
-                    เพลงสำรอง
+                <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                  <ShieldBan className="size-5" />
+                  กติกาของห้องนี้
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="outline">
+                    ไม่เกิน {room.rules.maxMinutes} นาที
+                  </Badge>
+                  <Badge variant="outline">
+                    เพลงซ้ำเว้น {room.rules.repeatMinutes} นาที
+                  </Badge>
+                  <Badge variant="outline">
+                    คิวค้างคนละ {room.rules.maxPending} เพลง
+                  </Badge>
+                  <Badge variant="outline">
+                    {room.rules.approval
+                      ? "โฮสต์อนุมัติก่อนเล่น"
+                      : "ผ่านกฎแล้วเข้าคิวได้เลย"}
                   </Badge>
                 </div>
-                <div className="rounded-2xl border border-border bg-secondary p-5">
-                  <p className="font-medium">
-                    {room.fallback.length
-                      ? room.fallback.map((v) => v.title).join(" · ")
-                      : "ตั้งเพลงสำหรับช่วงที่คิวว่าง"}
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {room.fallback.length
-                      ? "เล่นวนเมื่อคิวว่าง และให้เพลงจากคิวเล่นก่อนเสมอ"
-                      : "โฮสต์เพิ่มเพลงหรือไลฟ์ lofi ได้ที่ ตั้งค่าห้อง › เพลงสำรอง"}
-                  </p>
-                </div>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  YouTube API ช่วยตรวจข้อจำกัดอายุ ความยาว และสิทธิ์ฝังเว็บ หากไม่ตั้งค่า key
+                  จะตรวจความยาวตอนเริ่มเล่น YouTube อาจปฏิเสธคลิปที่ฝังเว็บไม่ได้ โฮสต์ลบหรือ
+                  blacklist เพลงได้
+                </p>
               </section>
             )}
-            <section className="mt-8">
-              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-                <ShieldBan className="size-5" />
-                กติกาของห้องนี้
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="outline">
-                  ไม่เกิน {room.rules.maxMinutes} นาที
-                </Badge>
-                <Badge variant="outline">
-                  เพลงซ้ำเว้น {room.rules.repeatMinutes} นาที
-                </Badge>
-                <Badge variant="outline">
-                  คิวค้างคนละ {room.rules.maxPending} เพลง
-                </Badge>
-                <Badge variant="outline">
-                  {room.rules.approval
-                    ? "โฮสต์อนุมัติก่อนเล่น"
-                    : "ผ่านกฎแล้วเข้าคิวได้เลย"}
-                </Badge>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                YouTube API ช่วยตรวจข้อจำกัดอายุ ความยาว และสิทธิ์ฝังเว็บ หากไม่ตั้งค่า key
-                จะตรวจความยาวตอนเริ่มเล่น YouTube อาจปฏิเสธคลิปที่ฝังเว็บไม่ได้ โฮสต์ลบหรือ
-                blacklist เพลงได้
-              </p>
-            </section>
           </section>
-          <aside className="flex min-w-0 flex-col gap-6">
+          <aside
+            className={join ? "flex min-w-0 flex-col gap-6" : "host-sidebar"}
+            aria-label={join ? undefined : "QR และคิวเพลง"}
+          >
             {!join && (
-              <Card>
+              <Card className="host-qr-card">
                 <CardHeader>
-                  <div className="flex items-center justify-between">
-                    <CardTitle>แชร์ห้อง แชร์เพลง</CardTitle>
-                    <QrCode className="size-5 text-primary" />
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle
+                      id="host-qr-title"
+                      className="flex items-center gap-2"
+                    >
+                      <QrCode />
+                      สแกนเพื่อขอเพลง
+                    </CardTitle>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label="คัดลอกลิงก์ขอเพลง"
+                      onClick={() => void copy(joinUrl)}
+                    >
+                      <Copy />
+                    </Button>
                   </div>
-                  <CardDescription>
-                    สแกนเพื่อค้นหาหรือวางลิงก์เพลง ไม่ต้องสมัคร
-                  </CardDescription>
+                  <CardDescription>ห้อง {id} · ค้นหาเพลงผ่านมือถือ</CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap items-center gap-5">
-                    <div className="rounded-xl bg-white p-3">
-                      {joinUrl && (
-                        <QRCodeSVG
-                          value={joinUrl}
-                          size={116}
-                          fgColor="#102b22"
-                          bgColor="#ffffff"
-                          level="M"
-                          title="สแกนเพื่อขอเพลง"
-                        />
-                      )}
-                    </div>
-                    <div className="flex min-w-0 flex-col gap-3">
-                      <p className="text-sm leading-relaxed text-muted-foreground">
-                        ส่งลิงก์นี้ให้เพื่อน
-                        <br />
-                        หรือสแกน QR ได้เลย
-                      </p>
-                      <Button
-                        variant="outline"
-                        onClick={() => void copy(joinUrl)}
-                      >
-                        <Copy data-icon="inline-start" />
-                        คัดลอกลิงก์
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        render={<Link href={`/${id}/join`} />}
-                        nativeButton={false}
-                      >
-                        หน้าขอเพลง
-                      </Button>
-                    </div>
-                  </div>
+                <CardContent className="host-qr-area">
+                  {joinUrl && (
+                    <QRCodeSVG
+                      value={joinUrl}
+                      size={1024}
+                      className="host-qr-code"
+                      fgColor="#102b22"
+                      bgColor="#ffffff"
+                      level="M"
+                      marginSize={4}
+                      title="สแกนเพื่อขอเพลง"
+                    />
+                  )}
                 </CardContent>
-                <CardFooter>
-                  <FieldGroup>
-                    <Field>
-                      <FieldLabel htmlFor="mobile-join-url">
-                        ลิงก์สำหรับมือถือ
-                      </FieldLabel>
-                      <Input
-                        id="mobile-join-url"
-                        readOnly
-                        value={joinUrl}
-                        onFocus={(event) => event.currentTarget.select()}
-                      />
-                      <FieldDescription>
-                        QR นี้ใช้ขอเพลงเท่านั้น ไม่มีสิทธิ์โฮสต์
-                      </FieldDescription>
-                    </Field>
-                  </FieldGroup>
-                </CardFooter>
               </Card>
             )}
-            <section className="rounded-2xl border border-border bg-card">
-              <div className="flex items-center justify-between gap-3 p-5">
+            <section
+              className={
+                join
+                  ? "rounded-2xl border border-border bg-card"
+                  : "host-queue rounded-2xl border border-border bg-card"
+              }
+              aria-label="คิวเพลง"
+            >
+              <div className="queue-heading flex items-center justify-between gap-3 p-5">
                 <h2 className="flex items-center gap-2 text-xl font-semibold">
                   <ListMusic className="size-5" />
                   คิวเพลง <Badge variant="secondary">{queue.length}</Badge>
@@ -884,13 +896,18 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 </span>
               </div>
               <Separator />
-              <Tabs defaultValue="queue" className="p-4">
+              <Tabs defaultValue="queue" className="queue-tabs p-4">
                 <TabsList className="w-full">
                   <TabsTrigger value="queue">ถัดไป</TabsTrigger>
                   <TabsTrigger value="history">เล่นแล้ว / นำออก</TabsTrigger>
                 </TabsList>
-                <TabsContent value="queue">
-                  <div className="flex max-h-[660px] flex-col overflow-y-auto">
+                <TabsContent value="queue" className="queue-panel">
+                  <div
+                    className="queue-list flex max-h-[660px] flex-col overflow-y-auto"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="รายการเพลงถัดไป"
+                  >
                     {queue.length ? (
                       queue.map((entry, index) => (
                         <article
@@ -982,8 +999,13 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                     )}
                   </div>
                 </TabsContent>
-                <TabsContent value="history">
-                  <div className="flex max-h-[540px] flex-col overflow-y-auto">
+                <TabsContent value="history" className="queue-panel">
+                  <div
+                    className="queue-list flex max-h-[540px] flex-col overflow-y-auto"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="ประวัติคิวเพลง"
+                  >
                     {history.length ? (
                       history.map((entry) => (
                         <article
@@ -1024,50 +1046,25 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
                 </TabsContent>
               </Tabs>
             </section>
-            {!join && <SongRequest room={id} />}
           </aside>
         </div>
-        {isHost && room.current && (
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setBanVideo(room.current!.video);
-                setAllowance(0);
-              }}
-            >
-              <ShieldBan data-icon="inline-start" />
-              Blacklist เพลงปัจจุบัน
-            </Button>
-            {!enabled && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void send({ action: "skip", currentKey: room.current!.key })
-                }
-              >
-                ข้ามเพลงปัจจุบัน
-              </Button>
-            )}
-          </div>
+        {join && (
+          <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <Headphones className="size-4" />
+              เพลงดี ๆ มีไว้แชร์ · DEKGP Queue
+            </span>
+            <span>
+              ห้องหมดอายุ{" "}
+              {new Date(room.expiresAt).toLocaleString("th-TH", {
+                timeZone: "Asia/Bangkok",
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}{" "}
+              หากโฮสต์ไม่กลับมาใช้
+            </span>
+          </footer>
         )}
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-sm text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <Headphones className="size-4" />
-            เพลงดี ๆ มีไว้แชร์ · DEKGP Queue
-          </span>
-          <span>
-            ห้องหมดอายุ{" "}
-            {new Date(room.expiresAt).toLocaleString("th-TH", {
-              timeZone: "Asia/Bangkok",
-              dateStyle: "medium",
-              timeStyle: "short",
-            })}{" "}
-            หากโฮสต์ไม่กลับมาใช้
-          </span>
-        </footer>
       </main>
       <Dialog
         open={Boolean(recovery)}
@@ -1179,6 +1176,6 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
           </Button>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

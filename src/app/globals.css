@@ -177,3 +177,275 @@ textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* The host is a display surface; only its queue scrolls. Guest pages retain normal scrolling. */
+.host-screen {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.host-screen > header > div {
+  min-height: 64px;
+  max-width: none;
+  padding-block: 8px;
+}
+.host-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 20px 20px;
+  overflow: hidden;
+}
+.host-heading {
+  flex-shrink: 0;
+}
+.host-heading > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.host-room-meta {
+  flex-shrink: 0;
+}
+.host-room-meta > span:not([data-slot="badge"]) {
+  display: none;
+}
+.host-status {
+  flex-shrink: 0;
+}
+.host-content {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+.host-player-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.host-player-panel .youtube-player {
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+.host-player-panel .youtube-media {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.host-player-panel .youtube-mount {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.host-player-panel .youtube-mount iframe {
+  height: 100%;
+  min-height: 0;
+}
+.host-player-panel .youtube-media > [data-slot="empty"] {
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+.host-player-panel .youtube-description {
+  flex-shrink: 0;
+}
+.host-player-panel .youtube-description h2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.host-player-panel .youtube-description p {
+  margin-block: 4px;
+}
+.host-player-panel .youtube-controls {
+  flex-shrink: 0;
+  padding-block: 10px;
+  gap: 10px;
+}
+.host-sidebar {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+.host-qr-card {
+  min-height: 0;
+  gap: 8px;
+  padding-block: 12px;
+}
+.host-qr-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  padding: 0;
+  margin-inline: 12px;
+}
+.host-qr-code {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+.host-queue {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.host-queue .queue-heading {
+  padding: 10px 16px;
+  flex-shrink: 0;
+}
+.host-queue .queue-tabs {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+}
+.host-queue .queue-panel {
+  min-height: 0;
+  overflow: hidden;
+}
+.host-queue .queue-list {
+  height: 100%;
+  max-height: none;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.host-queue .queue-list > [data-slot="empty"] {
+  padding-block: 12px;
+  min-height: 100%;
+}
+.host-queue .queue-list article {
+  padding-block: 10px;
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  .host-screen > header > div {
+    min-height: 56px;
+    padding: 8px 12px;
+  }
+  .host-screen > header > div > a {
+    gap: 8px;
+  }
+  .host-screen > header > div > a > span:last-child {
+    display: none;
+  }
+  .host-main {
+    padding: 8px 12px 12px;
+    gap: 8px;
+  }
+  .host-heading > div:first-child {
+    gap: 8px;
+  }
+  .host-room-meta {
+    display: none;
+  }
+  .host-heading > [data-slot="badge"] {
+    display: none;
+  }
+  .host-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .host-sidebar {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .host-player-panel .youtube-controls {
+    padding-block: 4px;
+    gap: 0;
+  }
+  .host-player-panel .youtube-controls > div:first-child {
+    display: none;
+  }
+  .host-player-panel .youtube-description > div > p {
+    display: none;
+  }
+  .host-player-panel .youtube-description h2 {
+    font-size: 16px;
+    -webkit-line-clamp: 1;
+  }
+  .host-qr-card {
+    padding-block: 8px;
+  }
+  .host-qr-card [data-slot="card-header"] {
+    padding-inline: 8px;
+  }
+  .host-qr-card [data-slot="card-description"] {
+    display: none;
+  }
+  .host-qr-card [data-slot="card-title"] > svg {
+    display: none;
+  }
+  .host-queue .queue-heading {
+    padding: 8px;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .host-queue .queue-heading > span {
+    display: none;
+  }
+  .host-queue .queue-tabs {
+    padding: 6px;
+  }
+  .host-queue [data-slot="tabs-trigger"] {
+    white-space: normal;
+  }
+  .host-queue .queue-list article {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .host-queue .queue-list article > img {
+    display: none;
+  }
+}
+@media (max-height: 600px) {
+  .host-screen > header > div {
+    min-height: 48px;
+    padding-block: 4px;
+  }
+  .host-heading {
+    display: none;
+  }
+  .host-main {
+    padding: 8px;
+    gap: 8px;
+  }
+  .host-player-panel .youtube-controls {
+    padding-block: 4px;
+    gap: 0;
+  }
+  .host-player-panel .youtube-controls > div:first-child {
+    display: none;
+  }
+  .host-player-panel .youtube-description h2 {
+    font-size: 16px;
+    -webkit-line-clamp: 1;
+  }
+  .host-player-panel .youtube-description p {
+    display: none;
+  }
+  .host-qr-card [data-slot="card-description"] {
+    display: none;
+  }
+  .host-qr-card {
+    gap: 4px;
+    padding-block: 6px;
+  }
+}

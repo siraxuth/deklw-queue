@@ -268,12 +268,12 @@ export function YouTubePlayer(props: Props) {
   }, [ready]);
   const current = room.current;
   return (
-    <div className="flex flex-col gap-5">
-      <div className="overflow-hidden rounded-2xl border border-border bg-secondary">
+    <div className="youtube-player flex flex-col gap-5">
+      <div className="youtube-media overflow-hidden rounded-2xl border border-border bg-secondary">
         {enabled ? (
           <div
             ref={mount}
-            className="aspect-video min-h-[210px] w-full [&_iframe]:min-h-[210px]"
+            className="youtube-mount aspect-video min-h-[210px] w-full [&_iframe]:min-h-[210px]"
           />
         ) : (
           <Empty className="aspect-video min-h-[240px]">
@@ -314,7 +314,7 @@ export function YouTubePlayer(props: Props) {
           </AlertDescription>
         </Alert>
       )}
-      <div className="flex items-start justify-between gap-4">
+      <div className="youtube-description flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="mb-2 text-sm font-medium text-primary">
             {current?.entryId
@@ -335,7 +335,7 @@ export function YouTubePlayer(props: Props) {
         )}
       </div>
       {enabled && current && (
-        <div className="flex flex-col gap-5 border-y border-border py-5">
+        <div className="youtube-controls flex flex-col gap-5 border-y border-border py-5">
           <div className="flex items-center gap-4">
             <span className="w-11 text-sm text-muted-foreground tabular-nums">
               {current.video.live

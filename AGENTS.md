@@ -2,7 +2,8 @@
 
 ## Product
 
-- School music queue, Thai-first, host plays a visible YouTube MV; guests submit links.
+- School music queue, Thai-first, host plays a visible YouTube MV; guests search or submit links through the QR join page.
+- The host is a viewport-fitted display: 60% player, 40% sidebar split equally between large QR and queue. No request form or page scrolling on the host; long lists scroll within the queue. Keep host moderation and the mobile join form accessible.
 - Keep all core flows free on the existing Linux server. No paid AI, subscriptions, card requirements, automatic billing or paid fallbacks.
 - Never claim content filtering guarantees safe lyrics or imagery. Use Data API for search, popular music and metadata when configured; retain keyless oEmbed + IFrame link submission when no key is set. oEmbed does not provide ratings or duration; enforce duration at the authenticated player and disclose delayed checks. An optional Data API key enables stronger prechecks.
 - Anyone may create a room without a school code. Preserve per-room host secrets and recovery codes; public URLs never grant host rights.
