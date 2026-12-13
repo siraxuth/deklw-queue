@@ -1,4 +1,14 @@
-# Komodo Compose: db / web / tunnel (ล่าสุด)
+# เปลี่ยนแบรนด์เป็น DEKLW และเตรียม public repository (ล่าสุด)
+
+- เปลี่ยน UI/header/footer/metadata, ชื่อ package+lockfile, ไฟล์กู้ห้อง, Compose project/image, systemd paths และเอกสารเป็น DEKLW / deklw-queue
+- ย้ายโฟลเดอร์ source เป็น outputs/deklw-queue โดยคงฐานข้อมูลและ private env เดิมไว้ ผู้ใช้ยืนยันให้คง hostname queue.dekgp.com
+- `npm run check` ผ่าน 33 กรณี ผ่าน 32 ข้าม HTTP integration 1 รวม typecheck/lint/production build และ PostgreSQL integration
+- HTTP smoke หลัง build: หน้า /, /dd953e5e9ed9, /dd953e5e9ed9/join และ /youtube-setup ตอบ 200 และ title เป็น DEKLW Queue ห้องเดิมยังเข้าถึงได้
+- ตรวจ source ทุกไฟล์: ไม่เหลือชื่อแบรนด์เก่า ยกเว้น hostname ที่ผู้ใช้ขอคงไว้ Compose config ผ่านหลังเปลี่ยนชื่อ image/project
+- นำ workflow CI อัตโนมัติออกตามความต้องการ deploy โดยไม่ใช้ CI; checks ยังรันในเครื่อง และ Komodo clone public repo/build โดยตรง
+- Repo ที่ผู้ใช้ระบุ: https://github.com/siraxuth/deklw-queue, branch main
+
+# Komodo Compose: db / web / tunnel 
 
 - เพิ่ม Dockerfile แบบ multi-stage, compose.yaml 3 services, env template, ตัวสร้าง env ส่วนตัว และคู่มือ deploy โดยไม่ใช้ CI/registry
 - สร้าง `.env.komodo` จริงแบบ 0600 พร้อมรหัส admin/app/session แบบสุ่ม และ YouTube key จากไฟล์ local; ไม่พิมพ์ค่าและไม่ใส่ใน Git/archive เหลือ Tunnel token ให้เจ้าของบัญชีเติม
@@ -72,7 +82,7 @@
 
 ผลตรวจเพิ่มเติมของการปรับนี้บันทึกท้ายไฟล์ ส่วนด้านล่างเป็นผล baseline ก่อนการปรับ ไม่ใช่ผลทดสอบใหม่ของโหมด keyless
 
-# ผลตรวจ DEKGP Queue
+# ผลตรวจ DEKLW Queue
 
 ตรวจเมื่อ 13 ธันวาคม 2026 (Asia/Bangkok) เป็นผลในสภาพแวดล้อมพัฒนา ไม่ใช่การ deploy หรือรับรองเครือข่ายโรงเรียน
 

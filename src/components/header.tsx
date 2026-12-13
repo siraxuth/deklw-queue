@@ -11,13 +11,13 @@ export function Header({ children }: { children?: React.ReactNode }) {
         <Link
           href="/"
           className="flex items-center gap-3"
-          aria-label="DEKGP Queue หน้าหลัก"
+          aria-label="DEKLW Queue หน้าหลัก"
         >
           <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
             <AudioLines className="size-6" />
           </span>
           <span className="text-xl font-bold">
-            DEKGP
+            DEKLW
             <span className="font-normal text-muted-foreground"> / queue</span>
           </span>
         </Link>

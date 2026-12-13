@@ -1,4 +1,6 @@
-# DEKGP Queue
+# DEKLW Queue
+
+Source: [siraxuth/deklw-queue](https://github.com/siraxuth/deklw-queue)
 
 ระบบคิวเพลง YouTube สำหรับโรงเรียนและรถทัวร์ ใช้ Linux server ที่มีอยู่ เปิดเว็บแล้วสร้างห้องอัตโนมัติ ไม่ต้องใช้รหัสโรงเรียน โฮสต์เปิด MV นักเรียนสแกน QR ค้นหาเพลงหรือวางลิงก์ แล้วระบบเล่นตามคิว รองรับภาษาไทย มือถือ คอมพิวเตอร์ และ Light / Dark / System
 
@@ -94,7 +96,7 @@ YOUTUBE_SEARCH_DAILY_BUDGET=90
 
 ใช้ [compose.yaml](compose.yaml) กับ [Dockerfile](Dockerfile) เพื่อ build บน server และเปิด **db + web + Cloudflare Tunnel** ใน Stack เดียว มี migration/cleanup อัตโนมัติและ DB volume ถาวร ไม่ต้องใช้ GitHub Actions หรือ image registry
 
-1. อัปโหลด source ไว้ `/opt/dekgp-queue` หรือใช้ Git repo ใน Komodo
+1. Komodo เลือก Git repo `siraxuth/deklw-queue`, branch `main`, run directory `.`
 2. วาง Environment จากไฟล์ส่วนตัว `.env.komodo` ที่สร้างให้ (หรือ `npm run deploy:env` ก่อน deploy ครั้งแรก)
 3. เติม `CLOUDFLARE_TUNNEL_TOKEN` และตั้ง hostname `queue.dekgp.com` → HTTP `web:3000` ใน Cloudflare
 4. Komodo Stack: run directory ที่มี compose.yaml, file paths `compose.yaml`, extra args `--build`, ปิด Auto pull/Auto update/Destroy before deploy แล้วกด Deploy
@@ -104,7 +106,7 @@ YOUTUBE_SEARCH_DAILY_BUDGET=90
 ## ติดตั้ง Linux production
 
 1. เตรียม DNS `queue.dekgp.com` ชี้ไปเซิร์ฟเวอร์ และ HTTPS certificate ใช้ Certbot/Let's Encrypt ได้
-2. สร้าง Linux user `queue` และฐานข้อมูล PostgreSQL เฉพาะแอป ให้สิทธิ์เฉพาะฐานข้อมูลนี้ โค้ดอยู่ `/srv/dekgp-queue` ตั้ง `.env` ให้ user นี้อ่านได้เท่านั้น
+2. สร้าง Linux user `queue` และฐานข้อมูล PostgreSQL เฉพาะแอป ให้สิทธิ์เฉพาะฐานข้อมูลนี้ โค้ดอยู่ `/srv/deklw-queue` ตั้ง `.env` ให้ user นี้อ่านได้เท่านั้น
 3. ติดตั้งและตรวจโค้ด:
 
 ```bash
@@ -169,7 +171,7 @@ npm run check
 TEST_DATABASE_URL=postgresql://.../queue_test npm test
 ```
 
-ทดสอบ PostgreSQL integration เฉพาะฐานทดสอบ คำสั่งสร้างตารางและลบเฉพาะแถว test UUID ไม่ใช้กับ production Workflow CI เปิด PostgreSQL service และรัน integration ด้วย
+ทดสอบ PostgreSQL integration เฉพาะฐานทดสอบ คำสั่งสร้างตารางและลบเฉพาะแถว test UUID ไม่ใช้กับ production โปรเจกต์ไม่มี workflow CI อัตโนมัติ ให้รัน checks ในเครื่องก่อน push หรือ deploy
 
 `npm run test:load` เปิด 50 SSE connections ต่อ room ID ต้องตั้ง LOAD_TEST_URL และ LOAD_TEST_ROOMS เป็นห้องทดสอบ 20 ห้อง ถ้าต้องการวัด latency ส่ง LOAD_TEST_HOST_COOKIE ของโฮสต์ห้องแรก ทดสอบจะเปลี่ยนชื่อห้องแรกเป็น Load probe timestamp จึงห้ามใช้ห้องใช้งานจริง ผลรายงานจำนวนเปิดสำเร็จและ latency p95 ของห้องแรก CPU/RAM ต้องวัดด้วยเครื่องมือระบบประกอบ
 

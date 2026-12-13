@@ -1081,7 +1081,7 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
           <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5 text-sm text-muted-foreground">
             <span className="flex items-center gap-2">
               <Headphones className="size-4" />
-              เพลงดี ๆ มีไว้แชร์ · DEKGP Queue
+              เพลงดี ๆ มีไว้แชร์ · DEKLW Queue
             </span>
             <span>
               ห้องหมดอายุ{" "}
@@ -1124,8 +1124,8 @@ export function Room({ id, join = false }: { id: string; join?: boolean }) {
             <Button
               onClick={() =>
                 download(
-                  `DEKGP-room-${id}.txt`,
-                  `DEKGP Queue\nRoom: ${id}\nHost recovery code: ${recovery}\nURL: ${window.location.origin}\nKeep this code private. Room expires after 7 days of host inactivity.`,
+                  `DEKLW-room-${id}.txt`,
+                  `DEKLW Queue\nRoom: ${id}\nHost recovery code: ${recovery}\nURL: ${window.location.origin}\nKeep this code private. Room expires after 7 days of host inactivity.`,
                 )
               }
             >

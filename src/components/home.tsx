@@ -242,7 +242,7 @@ export function Home({ recoverOnly = false }: { recoverOnly?: boolean }) {
           </section>
         </div>
         <footer className="mt-20 flex flex-wrap justify-between gap-3 border-t border-border pt-6 text-sm text-muted-foreground">
-          <span>DEKGP Queue — เพลงดี ๆ มีไว้แชร์</span>
+          <span>DEKLW Queue — เพลงดี ๆ มีไว้แชร์</span>
           <span>ปิดห้องแล้วกลับมาได้ ภายใน 7 วันที่ไม่ได้ใช้งาน</span>
         </footer>
       </main>

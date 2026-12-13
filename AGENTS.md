@@ -1,4 +1,4 @@
-# DEKGP Queue — mandatory project rules
+# DEKLW Queue — mandatory project rules
 
 ## Product
 
@@ -33,8 +33,9 @@
 - FORBIDDEN: all `tracking-*`, arbitrary tracking classes and unusual CSS `letter-spacing`, including in imported component files.
 - Use self-hosted Sarabun. Body >=16px; routine labels >=14px. Keep MV visible and unobscured. Never add fake audio-only/background playback or ad removal.
 
-## Continuous integration / release CI
+## Local validation / release
 
+- Do not add automatic CI workflows unless the user requests them; Komodo builds directly from this repository.
 - Run npm run check:rules, npm run typecheck, npm run lint, npm test and npm run build before delivery.
 - Cover queue concurrency, idempotency, permissions, blacklist, recovery, expiry and unavailable external services at meaningful integration boundaries.
 - Run optional PostgreSQL integration checks when TEST_DATABASE_URL is provided. Never run destructive checks on production data.

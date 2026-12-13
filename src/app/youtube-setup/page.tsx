@@ -32,7 +32,7 @@ export default function YouTubeSetup() {
               >
                 Google Cloud Console
               </a>{" "}
-              แล้วสร้างหรือเลือกโปรเจกต์ เช่น DEKGP Queue
+              แล้วสร้างหรือเลือกโปรเจกต์ เช่น DEKLW Queue
             </li>
             <li>
               ไปที่ APIs &amp; Services → Library ค้นหา{" "}

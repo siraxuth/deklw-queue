@@ -1,4 +1,4 @@
-name: dekgp-queue
+name: deklw-queue
 
 services:
   db:
@@ -29,7 +29,7 @@ services:
         max-file: "3"
 
   web:
-    image: dekgp-queue-web:latest
+    image: deklw-queue-web:latest
     build:
       context: .
       dockerfile: Dockerfile

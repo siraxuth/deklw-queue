@@ -1,5 +1,5 @@
 [Unit]
-Description=Clean DEKGP data every 15 minutes
+Description=Clean DEKLW data every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15

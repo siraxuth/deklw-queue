@@ -65,7 +65,7 @@ export async function initializeDatabase(pool) {
   try {
     await client.query("BEGIN");
     await client.query(
-      "SELECT pg_advisory_xact_lock(hashtext('dekgp-queue-schema'))",
+      "SELECT pg_advisory_xact_lock(hashtext('deklw-queue-schema'))",
     );
     await client.query(schema);
     await client.query("COMMIT");

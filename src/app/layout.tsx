@@ -11,8 +11,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "DEKGP Queue — เพลงดี ๆ มีไว้แชร์",
-    template: "%s | DEKGP Queue",
+    default: "DEKLW Queue — เพลงดี ๆ มีไว้แชร์",
+    template: "%s | DEKLW Queue",
   },
   description:
     "ระบบคิวเพลง YouTube สำหรับโรงเรียน สแกน QR ขอเพลง และแบ่งปันเพลงโปรดในห้องของคุณ",

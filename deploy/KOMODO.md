@@ -6,9 +6,9 @@
 
 ## เตรียมครั้งแรก
 
-1. **นำ source ขึ้นเซิร์ฟเวอร์** แตก `dekgp-queue-source.zip` ไว้ที่ `/opt` จะได้ `/opt/dekgp-queue/compose.yaml` พร้อม source ทั้งหมด ไม่ต้องอัปโหลด node_modules, .next หรือฐานข้อมูลจากเครื่องทดสอบ
+1. **ใช้ public Git repo** ใน Komodo เลือก source แบบ Git repo แล้วตั้ง repo `siraxuth/deklw-queue`, branch `main`, run directory `.` ระบบจะ clone source ทั้งหมดให้เอง ไม่ต้องอัปโหลด node_modules, .next หรือฐานข้อมูลจากเครื่องทดสอบ
 2. **เปิดไฟล์ `.env.komodo` ส่วนตัวที่สร้างให้ไว้** รหัส DB admin, รหัส DB ของเว็บ และ SESSION_SECRET ถูกสุ่มแล้ว และคัดลอก YouTube key จากไฟล์ local ให้โดยไม่ฝังใน image ไฟล์นี้ถูก ignore และไม่อยู่ใน source zip ให้นำค่าไปวางในช่อง Environment ของ Stack เก็บไฟล์เดิมไว้ใช้ redeploy ไม่ต้องสุ่มใหม่
-3. **สร้าง Cloudflare Tunnel** ใน Cloudflare Dashboard เลือก Cloudflare One / Networks / Tunnels หรือ Connectors → สร้าง tunnel ชนิด cloudflared แบบ remotely managed ตั้งชื่อ `dekgp-queue` แล้วคัดลอกเฉพาะ token หลัง `--token` ในคำสั่งติดตั้งมาใส่ `CLOUDFLARE_TUNNEL_TOKEN` ใน env ไม่ต้องรันคำสั่งติดตั้ง tunnel ซ้ำบน host
+3. **สร้าง Cloudflare Tunnel** ใน Cloudflare Dashboard เลือก Cloudflare One / Networks / Tunnels หรือ Connectors → สร้าง tunnel ชนิด cloudflared แบบ remotely managed ตั้งชื่อ `deklw-queue` แล้วคัดลอกเฉพาะ token หลัง `--token` ในคำสั่งติดตั้งมาใส่ `CLOUDFLARE_TUNNEL_TOKEN` ใน env ไม่ต้องรันคำสั่งติดตั้ง tunnel ซ้ำบน host
 4. **เพิ่ม Published application route / Public hostname** ของ tunnel:
 
    | ช่อง | ค่า |
@@ -25,13 +25,17 @@
 
 ## ตั้งค่า Stack ใน Komodo
 
-ชื่อ Stack / Project name ใช้ `dekgp-queue` และรักษาชื่อเดิมเมื่อ redeploy เพื่อใช้ volume ฐานข้อมูลเดิม
+ชื่อ Stack / Project name ใช้ `deklw-queue` และรักษาชื่อเดิมเมื่อ redeploy เพื่อใช้ volume ฐานข้อมูลเดิม
+
+หากเคย deploy ก่อนเปลี่ยนแบรนด์ ให้คง Project name และ volume เดิมไว้เพื่อใช้ฐานข้อมูลเดิม ชื่อแบรนด์หน้าเว็บไม่ขึ้นกับ Project name ส่วนการติดตั้งใหม่ใช้ `deklw-queue` ได้เลย
 
 | รายการ | ค่า |
 | --- | --- |
 | Server | Linux server ที่มี Periphery และ Docker |
-| Compose source | **Files on the host** |
-| Run directory | `/opt/dekgp-queue` |
+| Compose source | **Git repo** |
+| Repo | `siraxuth/deklw-queue` |
+| Branch | `main` |
+| Run directory | `.` |
 | File paths | `compose.yaml` |
 | Environment | วางเนื้อหาจาก `.env.komodo` และเติม Tunnel token |
 | Extra args | `--build` |
@@ -41,7 +45,7 @@
 
 Komodo เขียน Environment เป็น env file แล้วส่งให้ Compose เอง ไม่ต้องสร้าง DATABASE_URL ด้วยมือ รหัสผ่านที่มีอักขระพิเศษจะถูก encode ก่อนเชื่อม DB
 
-ถ้าเก็บ source ใน Git อยู่แล้ว เลือก **Git repo** แทน Files on the host ตั้ง repo/branch และ `run_directory` ให้ชี้โฟลเดอร์ที่มี compose.yaml ส่วน File paths, Environment และ Extra args ใช้ค่าเดียวกัน Komodo clone และ build โดยตรง ไม่ต้องรอ CI
+หากต้องการใช้ไฟล์บนเซิร์ฟเวอร์แทน Git ให้แตก `deklw-queue-source.zip` ไว้ที่ `/opt` แล้วเลือก **Files on the host**, run directory `/opt/deklw-queue` ส่วน File paths, Environment และ Extra args ใช้ค่าเดียวกัน
 
 อย่าวางแค่ compose.yaml ลง UI โดยไม่มี source บนเซิร์ฟเวอร์ เพราะ build ต้องใช้ Dockerfile/package-lock/source และ DB ต้องใช้ไฟล์ init script
 
